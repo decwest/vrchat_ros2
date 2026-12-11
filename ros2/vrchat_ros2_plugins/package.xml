@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>vrchat_ros2_plugins</name>
+  <version>0.0.1</version>
+  <description>Simulation models and sensor adapters for VRChat robots.</description>
+  <maintainer email="47899069+decwest@users.noreply.github.com">decwest</maintainer>
+  <license>Unspecified</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

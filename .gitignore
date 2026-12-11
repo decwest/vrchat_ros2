@@ -1,0 +1,10 @@
+build/
+install/
+log/
+__pycache__/
+*.py[cod]
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Uu]ser[Ss]ettings/
+**/[Ll]ogs/

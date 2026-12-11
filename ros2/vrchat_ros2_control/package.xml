@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>vrchat_ros2_control</name>
+  <version>0.0.1</version>
+  <description>ros2_control hardware interface for a robot represented in VRChat.</description>
+  <maintainer email="47899069+decwest@users.noreply.github.com">decwest</maintainer>
+  <license>Unspecified</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

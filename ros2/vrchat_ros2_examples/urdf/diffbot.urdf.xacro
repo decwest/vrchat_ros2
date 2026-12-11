@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="diffbot">
+  <xacro:arg name="backend" default="vrchat"/>
+  <xacro:property name="backend" value="$(arg backend)"/>
+  <xacro:property name="hardware_plugins" value="${dict(
+    gazebo='gz_ros2_control/GazeboSimSystem',
+    vrchat='vrchat_ros2_control/VRChatSystem')}"/>
+  <xacro:property name="drive" value="${xacro.load_yaml('../config/controllers.yaml')['diff_drive_controller']['ros__parameters']}"/>
+
+  <link name="base_link">
+    <visual>
+      <geometry><box size="0.40 0.30 0.10"/></geometry>
+    </visual>
+    <collision>
+      <geometry><box size="0.40 0.30 0.10"/></geometry>
+    </collision>
+  </link>
+
+  <xacro:macro name="wheel" params="side joint_name sign">
+    <link name="${side}_wheel_link">
+      <visual>
+        <origin rpy="${pi / 2} 0 0"/>
+        <geometry><cylinder radius="${drive['wheel_radius']}" length="0.04"/></geometry>
+      </visual>
+      <collision>
+        <origin rpy="${pi / 2} 0 0"/>
+        <geometry><cylinder radius="${drive['wheel_radius']}" length="0.04"/></geometry>
+      </collision>
+    </link>
+    <joint name="${joint_name}" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${sign * drive['wheel_separation'] / 2} 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel side="left" joint_name="${drive['left_wheel_names'][0]}" sign="1"/>
+  <xacro:wheel side="right" joint_name="${drive['right_wheel_names'][0]}" sign="-1"/>
+
+  <link name="laser_link"/>
+  <joint name="laser_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_link"/>
+    <origin xyz="0.12 0 0.09"/>
+  </joint>
+
+  <xacro:macro name="wheel_interface" params="joint_name">
+    <joint name="${joint_name}">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="DiffbotSystem" type="system">
+    <hardware>
+      <plugin>${hardware_plugins[backend]}</plugin>
+    </hardware>
+    <xacro:wheel_interface joint_name="${drive['left_wheel_names'][0]}"/>
+    <xacro:wheel_interface joint_name="${drive['right_wheel_names'][0]}"/>
+  </ros2_control>
+</robot>
