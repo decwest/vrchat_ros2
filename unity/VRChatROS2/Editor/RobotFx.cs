@@ -1,0 +1,144 @@
+using System;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
+using VRC.SDK3.Dynamics.Constraint.Components;
+
+namespace Decwest.VRChatROS2
+{
+    internal sealed class RobotFx
+    {
+        private readonly AnimatorController fx;
+        private readonly VRCExpressionParameters parameters;
+        private readonly string folder;
+        private readonly Transform root;
+
+        internal RobotFx(VRCAvatarDescriptor avatar, string folder)
+        {
+            this.folder = folder;
+            root = avatar.transform;
+            var layers = avatar.baseAnimationLayers;
+            int index = Array.FindIndex(layers, entry => entry.type == VRCAvatarDescriptor.AnimLayerType.FX);
+            if (index < 0) throw new InvalidOperationException("Initialize the avatar FX layer first.");
+            var layer = layers[index];
+            string path = folder + "/RobotFX.controller";
+            if (avatar.customizeAnimationLayers && !layer.isDefault && layer.animatorController != null)
+            {
+                if (!(layer.animatorController is AnimatorController) ||
+                    !AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(layer.animatorController), path))
+                    throw new InvalidOperationException("Expected an editable FX controller asset.");
+                fx = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            }
+            else fx = AnimatorController.CreateAnimatorControllerAtPath(path);
+
+            if (fx.parameters.Any(p => p.name.StartsWith("VRCROS_")))
+                throw new InvalidOperationException("VRCROS_ is already in use in FX.");
+            layer.isDefault = false;
+            layer.isEnabled = true;
+            layer.animatorController = fx;
+            layers[index] = layer;
+            avatar.baseAnimationLayers = layers;
+            avatar.customizeAnimationLayers = true;
+            parameters = avatar.customExpressions && avatar.expressionParameters != null
+                ? UnityEngine.Object.Instantiate(avatar.expressionParameters)
+                : ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            if (parameters.parameters == null) parameters.parameters = Array.Empty<VRCExpressionParameters.Parameter>();
+            AssetDatabase.CreateAsset(parameters, folder + "/Parameters.asset");
+            avatar.customExpressions = true;
+            avatar.expressionParameters = parameters;
+            EditorUtility.SetDirty(avatar);
+        }
+
+        internal void Parameter(string name, bool sync, bool toggle = false)
+        {
+            if (parameters.parameters.Any(p => p.name == name))
+                throw new InvalidOperationException("Parameter collision: " + name);
+            fx.AddParameter(name, toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Float);
+            var param = new VRCExpressionParameters.Parameter {
+                name = name, networkSynced = sync, saved = false, defaultValue = 0,
+                valueType = toggle ? VRCExpressionParameters.ValueType.Bool : VRCExpressionParameters.ValueType.Float
+            };
+            parameters.parameters = parameters.parameters.Concat(new[] { param }).ToArray();
+            if (!parameters.IsWithinBudget()) throw new InvalidOperationException("Expression budget exceeded.");
+            EditorUtility.SetDirty(parameters);
+        }
+
+        private AnimatorStateMachine Layer(string name)
+        {
+            fx.AddLayer(name);
+            var layers = fx.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1;
+            fx.layers = layers;
+            return layer.stateMachine;
+        }
+
+        private static void Curve(AnimationClip clip, string path, Type type, string property, float value)
+        {
+            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, type, property),
+                AnimationCurve.Constant(0, 1, value));
+        }
+
+        internal void Axis(Transform target, string axis)
+        {
+            string name = "VRCROS_" + axis;
+            string path = AnimationUtility.CalculateTransformPath(target, root);
+            Parameter(name, true);
+            var state = Layer(name).AddState(name);
+            state.writeDefaultValues = false;
+            var tree = new BlendTree {
+                name = name, blendType = BlendTreeType.Simple1D, blendParameter = name,
+                useAutomaticThresholds = false
+            };
+            AssetDatabase.AddObjectToAsset(tree, fx);
+            int steps = axis == "Yaw" ? 4 : 1;
+            for (int i = -steps; i <= steps; ++i)
+            {
+                float t = (float)i / steps;
+                var clip = new AnimationClip { name = name + "_" + (i + steps) };
+                if (axis == "Yaw")
+                {
+                    var q = Quaternion.AngleAxis(t * 180, Vector3.up);
+                    for (int j = 0; j < 4; j++)
+                        Curve(clip, path, typeof(Transform), "m_LocalRotation." + "xyzw"[j], q[j]);
+                }
+                else
+                {
+                    var p = (axis == "X" ? Vector3.right : Vector3.forward) * (5 * t);
+                    for (int j = 0; j < 3; j++)
+                        Curve(clip, path, typeof(Transform), "m_LocalPosition." + "xyz"[j], p[j]);
+                }
+                AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
+                tree.AddChild(clip, t);
+            }
+            state.motion = tree;
+            EditorUtility.SetDirty(tree);
+        }
+
+        internal void Anchor(Transform anchor)
+        {
+            const string name = "VRCROS_Lock";
+            Parameter(name, true, true);
+            var machine = Layer(name);
+            string path = AnimationUtility.CalculateTransformPath(anchor, root);
+            var states = new[] { machine.AddState("Follow"), machine.AddState("Freeze") };
+            machine.defaultState = states[0];
+            for (int i = 0; i < 2; ++i)
+            {
+                var clip = new AnimationClip { name = states[i].name };
+                Curve(clip, path, typeof(VRCParentConstraint), "FreezeToWorld", i);
+                AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
+                states[i].motion = clip;
+                states[i].writeDefaultValues = false;
+                var transition = states[i].AddTransition(states[1 - i]);
+                transition.hasExitTime = false;
+                transition.duration = 0;
+                transition.AddCondition(i == 0 ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, name);
+            }
+            EditorUtility.SetDirty(fx);
+        }
+    }
+}

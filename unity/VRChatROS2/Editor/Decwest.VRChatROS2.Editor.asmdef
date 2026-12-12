@@ -1,0 +1,6 @@
+{
+  "name": "Decwest.VRChatROS2.Editor",
+  "includePlatforms": [
+    "Editor"
+  ]
+}

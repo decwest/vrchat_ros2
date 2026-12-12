@@ -1,0 +1,86 @@
+using System;
+using UnityEditor;
+using UnityEngine;
+using VRC.Dynamics;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Dynamics.Constraint.Components;
+
+namespace Decwest.VRChatROS2
+{
+    public static class RobotInstaller
+    {
+        [MenuItem("Tools/VRChat ROS 2/Create test avatar from URDF")]
+        private static void Install()
+        {
+            var original = Selection.activeGameObject?.GetComponent<VRCAvatarDescriptor>();
+            if (!original || !original.gameObject.scene.IsValid())
+                throw new InvalidOperationException("Select an avatar root in the scene.");
+            string path = EditorUtility.OpenFilePanel("Expanded diffbot URDF", "", "urdf");
+            if (path.Length == 0) return;
+            var clone = Build(original, path);
+            Selection.activeGameObject = clone.gameObject;
+            Debug.Log("Test copy created. Disable the original before Build & Test. Do not upload this copy.", clone);
+        }
+
+        public static VRCAvatarDescriptor Build(VRCAvatarDescriptor original, string file)
+        {
+            if (original.transform.Find("VRCROS_Anchor"))
+                throw new InvalidOperationException("Use an avatar without an existing robot.");
+            if (original.GetComponentsInChildren<VRCRaycast>(true).Length + 19 > 80)
+                throw new InvalidOperationException("Not enough room for 19 raycasts.");
+            var clone = UnityEngine.Object.Instantiate(original, original.transform.parent);
+            clone.name = original.name + " (ROS 2 Test)";
+            string folder = "Assets/VRChatROS2_" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            try
+            {
+                var anchor = Urdf.Child(clone.transform, "VRCROS_Anchor");
+                var constraint = anchor.gameObject.AddComponent<VRCParentConstraint>();
+                constraint.Sources.Clear();
+                constraint.Sources.Add(new VRCConstraintSource(clone.transform, 1f));
+                constraint.AffectsPositionX = constraint.AffectsPositionY = constraint.AffectsPositionZ = true;
+                constraint.AffectsRotationX = constraint.AffectsRotationY = constraint.AffectsRotationZ = true;
+                constraint.FreezeToWorld = false;
+                constraint.RebakeOffsetsWhenUnfrozen = false;
+                constraint.GlobalWeight = 1;
+                constraint.Locked = true;
+                constraint.IsActive = true;
+                var origin = Urdf.Child(anchor, "Origin");
+                origin.localPosition = Vector3.forward;
+                var x = Urdf.Child(origin, "X");
+                var z = Urdf.Child(x, "Z");
+                var yaw = Urdf.Child(z, "Yaw");
+                Transform laser = Urdf.Import(file, yaw);
+
+                AssetDatabase.CreateFolder("Assets", folder.Substring(7));
+                var fx = new RobotFx(clone, folder);
+                fx.Axis(x, "X");
+                fx.Axis(z, "Z");
+                fx.Axis(yaw, "Yaw");
+                fx.Anchor(anchor);
+                for (int i = 0; i < 19; i++)
+                {
+                    string prefix = "VRCROS_R" + i.ToString("D2");
+                    Transform beam = Urdf.Child(laser, prefix);
+                    var ray = beam.gameObject.AddComponent<VRCRaycast>();
+                    ray.RaycastDirection = Quaternion.AngleAxis(90 - 10 * i, Vector3.up) * Vector3.forward;
+                    ray.Distance = 5f;
+                    ray.ApplyTransformScale = false;
+                    ray.RaycastCollisionMode = VRCRaycast.CollisionMode.HitWorlds;
+                    ray.ResultTransform = Urdf.Child(beam, "Result");
+                    ray.BehaviorOnMiss = VRCRaycast.MissBehavior.SnapToEnd;
+                    ray.Parameter = prefix;
+                    fx.Parameter(prefix + "_Ratio", false);
+                }
+                AssetDatabase.SaveAssets();
+                Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");
+                return clone;
+            }
+            catch
+            {
+                UnityEngine.Object.DestroyImmediate(clone.gameObject);
+                if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+                throw;
+            }
+        }
+    }
+}
