@@ -8,7 +8,17 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 - センサーは `laser_link` に置いた19本のVRCRaycastから距離比を受け、`/scan`（LaserScan）として配信します。初期設定の対象はワールドの壁などです。
 - **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)はローカルの1クライアントでの結果です。参加者間の同期とNav2による回避走行は未検証です。
 
-[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/runs/48951797264) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
+[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/runs/48955364901) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
+
+## 設計と開発計画
+
+初期版は平面上の運動学モデルを使い、障害物による移動制限は行いません。GazeboやSteamVRを起動せずにデスクトップで開発できる構成を維持します。
+
+- [全体設計](docs/architecture.md) — 実験者とロボットの関係、データの流れ、座標系
+- [プラグイン](docs/plugins.md) — 現在の実装と、全方位移動や共通の機体記述に向けた設計
+- [センサー](docs/sensors.md) — 距離の解釈、機体の位置・姿勢とRGB-Dの検証方法
+- [ロードマップ](docs/roadmap.md) — diffbotの走行実験からカステラちゃんの導入、ツクヨミでの実験まで
+- [関連事例](docs/related_work.md) — 先行実装から利用できる知見と、追加検証が必要な点
 
 ## 1. Windowsでテスト用アバターを作る
 
@@ -161,7 +171,7 @@ diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 | --- | --- |
 | [ros2/vrchat_ros2_control](ros2/vrchat_ros2_control) | `ros2_control` のハードウェアプラグイン。左右車輪の速度指令を受け、台車モデルから車輪の状態を返す。 |
 | [ros2/vrchat_ros2_bridge](ros2/vrchat_ros2_bridge) | VRChatとの通信、ROSとUnityの座標変換、観測時刻の取り扱い。 |
-| [ros2/vrchat_ros2_plugins](ros2/vrchat_ros2_plugins) | 差動二輪の運動モデルや、VRChat内の距離観測から `sensor_msgs/msg/LaserScan` を生成するセンサー処理。 |
+| [ros2/vrchat_ros2_plugins](ros2/vrchat_ros2_plugins) | VRChat内で観測した距離比をビームごとに保持し、`LaserScan` 用の距離列を生成する。 |
 | [ros2/vrchat_ros2_examples](ros2/vrchat_ros2_examples) | サンプル機のURDF/Xacroとコントローラー設定。 |
 | [unity/VRChatROS2](unity/VRChatROS2) | 展開済みURDFからアバター上のロボットを生成するUnityパッケージ。`Editor/` が選択したアバターの複製と専用FXを生成する。 |
 
@@ -169,7 +179,7 @@ diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 
 1. 研究室のロボットのURDFから、車体の外観とセンサー取付位置を反映したアバター用モデルを生成する。
 2. 実験者が対応アバターで既存ワールドに入室する。実験者が横を歩いても、ロボットは自分の位置と向きを保って走行する。
-3. Nav2の速度指令を既存の `diff_drive_controller` で車輪指令に変換する。車輪状態からオドメトリを更新し、ロボットの `laser_link` で観測した壁や人を `/scan` に反映する。
+3. Nav2の速度指令で走行する。差動二輪では既存の `diff_drive_controller` を使い、全方位移動では横移動も扱える `VelocityControl` を導入する。機体に取り付けたセンサーから壁や人の観測を得る。
 4. 参加者が通路を横切ると、その観測に応じてNav2が減速・停止または迂回する。RVizの記録と、別の参加者から見えた停止位置を比較する。
 
 ツクヨミを含む既存ワールドへの通常の入室を想定しています。新しいワールドに移るときは、その場所の地図や初期姿勢を設定し、機体の記述とROS 2側のアプリケーションを再利用します。
