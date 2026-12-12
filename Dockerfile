@@ -15,6 +15,9 @@ RUN source /opt/ros/$ROS_DISTRO/setup.bash && colcon build --base-paths ros2 \
       xacro ros2/vrchat_ros2_examples/urdf/diffbot.urdf.xacro backend:=$backend -o /ws/diffbot-$backend.urdf && \
       check_urdf /ws/diffbot-$backend.urdf || exit 1; \
     done
+COPY tools tools
 COPY tests tests
-RUN source install/setup.bash && python3 -m unittest discover -s tests
+COPY samples samples
+RUN source install/setup.bash && python3 -m unittest discover -s tests && \
+    python3 tests/compare_urdf.py samples/diffbot.urdf diffbot-vrchat.urdf
 CMD ["bash", "-c", "source install/setup.bash && exec ros2 launch vrchat_ros2_examples diffbot.launch.py osc_host:=host.docker.internal listen_host:=0.0.0.0"]

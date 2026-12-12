@@ -34,6 +34,7 @@ def exercise(sock, process):
     node.create_subscription(JointState, "/joint_states", on_joints, qos_profile_sensor_data)
     deadline = time.monotonic() + 45
     end_motion = None
+    stopped_z = None
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError("launch exited early")
@@ -45,9 +46,12 @@ def exercise(sock, process):
             pub.publish(cmd)
         sock.sendto(packet("R09_Ratio", 0.5), ("127.0.0.1", 19001))
         rclpy.spin_once(node, timeout_sec=0.02)
+        fresh_z = False
         try:
             while True:
-                pose.update(messages(sock.recv(4096)))
+                update = dict(messages(sock.recv(4096)))
+                fresh_z |= PREFIX + "Z" in update
+                pose.update(update)
         except BlockingIOError:
             pass
         if (pose.get(PREFIX + "Z", 0) > 0.01 and pose.get(PREFIX + "Yaw", 0) < 0
@@ -57,11 +61,11 @@ def exercise(sock, process):
             if end_motion is None:
                 end_motion = time.monotonic()
             # Verify that cmd_vel_timeout actually stops the integrated wheels.
-            elif time.monotonic() - end_motion > 1.0:
-                if "stopping" not in pose:
-                    pose["stopping"] = pose[PREFIX + "Z"]
+            elif fresh_z and time.monotonic() - end_motion > 1.0:
+                if stopped_z is None:
+                    stopped_z = pose[PREFIX + "Z"]
                 elif time.monotonic() - end_motion > 1.5:
-                    assert abs(pose["stopping"] - pose[PREFIX + "Z"]) < 0.001, pose
+                    assert abs(stopped_z - pose[PREFIX + "Z"]) < 0.001, pose
                     print("PASS: wheels, pose, laser, command timeout", pose)
                     return
         time.sleep(0.01)

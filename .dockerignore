@@ -1,5 +1,7 @@
 *
 !ros2/
 !tests/
+!samples/
+!tools/
 **/__pycache__
 **/*.pyc

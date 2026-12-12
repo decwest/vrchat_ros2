@@ -52,6 +52,13 @@ namespace Decwest.VRChatROS2
             EditorUtility.SetDirty(avatar);
         }
 
+        internal void Save()
+        {
+            EditorUtility.SetDirty(fx);
+            AssetDatabase.SaveAssetIfDirty(fx);
+            AssetDatabase.SaveAssetIfDirty(parameters);
+        }
+
         internal void Parameter(string name, bool sync, bool toggle = false)
         {
             if (parameters.parameters.Any(p => p.name == name))

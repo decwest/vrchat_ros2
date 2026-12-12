@@ -1,5 +1,9 @@
 name: Diffbot integration
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore: ['**/*.md']
+  pull_request:
+    paths-ignore: ['**/*.md']
 permissions:
   contents: read
 jobs:
@@ -11,7 +15,7 @@ jobs:
       matrix:
         distro: [lyrical, jazzy, humble]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: docker build --build-arg DISTRO=${{ matrix.distro }} -t vrchat-ros2 .

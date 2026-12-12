@@ -1,5 +1,6 @@
 """Send a 1 m straight run and a left turn to a local test avatar without ROS."""
 
+import argparse
 import math
 from pathlib import Path
 import socket
@@ -14,10 +15,14 @@ from vrchat_ros2_plugins.scan import ScanBuffer
 
 
 def main():
-    target = ("127.0.0.1", 9000)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--docker", action="store_true", help="use the Docker Desktop host")
+    args = parser.parse_args()
+    host = "host.docker.internal" if args.docker else "127.0.0.1"
+    target = (socket.gethostbyname(host), 9000)
     rays = ScanBuffer()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 9001))
+        sock.bind(("0.0.0.0" if args.docker else "127.0.0.1", 9001))
         sock.setblocking(False)
         sock.sendto(osc.packet("Lock", False), target)
         time.sleep(0.5)

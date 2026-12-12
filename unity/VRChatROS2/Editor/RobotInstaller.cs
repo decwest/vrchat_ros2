@@ -31,8 +31,12 @@ namespace Decwest.VRChatROS2
             var clone = UnityEngine.Object.Instantiate(original, original.transform.parent);
             clone.name = original.name + " (ROS 2 Test)";
             string folder = "Assets/VRChatROS2_" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            bool created = false;
             try
             {
+                // Never let a test build target the original avatar's upload ID.
+                var pipeline = clone.GetComponent<VRC.Core.PipelineManager>();
+                if (pipeline != null) pipeline.blueprintId = string.Empty;
                 var anchor = Urdf.Child(clone.transform, "VRCROS_Anchor");
                 var constraint = anchor.gameObject.AddComponent<VRCParentConstraint>();
                 constraint.Sources.Clear();
@@ -51,7 +55,10 @@ namespace Decwest.VRChatROS2
                 var yaw = Urdf.Child(z, "Yaw");
                 Transform laser = Urdf.Import(file, yaw);
 
-                AssetDatabase.CreateFolder("Assets", folder.Substring(7));
+                if (AssetDatabase.IsValidFolder(folder) ||
+                    string.IsNullOrEmpty(AssetDatabase.CreateFolder("Assets", folder.Substring(7))))
+                    throw new InvalidOperationException("Cannot create a new asset folder.");
+                created = true;
                 var fx = new RobotFx(clone, folder);
                 fx.Axis(x, "X");
                 fx.Axis(z, "Z");
@@ -71,14 +78,14 @@ namespace Decwest.VRChatROS2
                     ray.Parameter = prefix;
                     fx.Parameter(prefix + "_Ratio", false);
                 }
-                AssetDatabase.SaveAssets();
+                fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");
                 return clone;
             }
             catch
             {
                 UnityEngine.Object.DestroyImmediate(clone.gameObject);
-                if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+                if (created) AssetDatabase.DeleteAsset(folder);
                 throw;
             }
         }
