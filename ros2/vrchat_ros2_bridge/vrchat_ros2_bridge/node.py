@@ -1,0 +1,88 @@
+"""Send diff_drive_controller odometry to an avatar and relay its local rays."""
+
+import math
+import socket
+import time
+
+import rclpy
+from nav_msgs.msg import Odometry
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
+
+from vrchat_ros2_bridge.osc import packet, pose_packets, receive
+from vrchat_ros2_plugins import scan
+
+
+class Bridge(Node):
+    def __init__(self):
+        super().__init__("vrchat_osc_bridge")
+        host = self.declare_parameter("osc_host", "127.0.0.1").value
+        port = self.declare_parameter("osc_port", 9000).value
+        bind = self.declare_parameter("listen_host", "127.0.0.1").value
+        listen = self.declare_parameter("listen_port", 9001).value
+        self.frame = self.declare_parameter("scan_frame", "laser_link").value
+        self.rays = scan.ScanBuffer(self.declare_parameter("scan_ttl", 0.25).value)
+        self.target = (socket.gethostbyname(host), port)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind((bind, listen))
+        self.sock.setblocking(False)
+        self.pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
+        self.create_subscription(Odometry, "diff_drive_controller/odom",
+                                 self.on_pose, qos_profile_sensor_data)
+        self.create_timer(0.02, self.poll)
+        self.locked = False
+        self.in_bounds = False
+        self.get_logger().info(f"OSC -> {self.target}, listening on {bind}:{listen}")
+
+    def on_pose(self, msg):
+        pose = msg.pose.pose
+        q = pose.orientation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y**2 + q.z**2))
+        try:
+            packets = pose_packets(pose.position.x, pose.position.y, yaw)
+            for data in packets:
+                self.sock.sendto(data, self.target)
+            self.locked = True
+            self.in_bounds = True
+        except (ValueError, OSError) as exc:
+            self.in_bounds = False
+            self.rays.clear()
+            self.get_logger().warning(f"Pose and scan suspended: {exc}", throttle_duration_sec=2.0)
+
+    def poll(self):
+        now = time.monotonic()
+        receive(self.sock, self.rays, now)
+        ranges = self.rays.take(now)
+        if ranges is None or not self.in_bounds:
+            return
+        msg = LaserScan()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = self.frame
+        msg.angle_min = scan.ANGLE_MIN
+        msg.angle_increment = scan.ANGLE_STEP
+        msg.angle_max = scan.ANGLE_MIN + (scan.COUNT - 1) * scan.ANGLE_STEP
+        msg.range_min = scan.MIN_RANGE
+        msg.range_max = scan.MAX_RANGE
+        msg.ranges = ranges
+        self.pub.publish(msg)
+
+    def close(self):
+        try:
+            if self.locked:
+                self.sock.sendto(packet("Lock", False), self.target)
+        finally:
+            self.sock.close()
+            self.destroy_node()
+
+
+def main():
+    rclpy.init()
+    node = Bridge()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        pass
+    finally:
+        node.close()
+        rclpy.try_shutdown()

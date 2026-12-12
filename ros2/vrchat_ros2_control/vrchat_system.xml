@@ -1,0 +1,7 @@
+<library path="vrchat_ros2_control">
+  <class name="vrchat_ros2_control/VRChatSystem"
+         type="vrchat_ros2_control::VRChatSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Ideal velocity-driven wheels. The OSC bridge consumes controller odometry.</description>
+  </class>
+</library>

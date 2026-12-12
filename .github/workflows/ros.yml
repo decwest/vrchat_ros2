@@ -1,0 +1,18 @@
+name: Diffbot integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [lyrical, jazzy, humble]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build --build-arg DISTRO=${{ matrix.distro }} -t vrchat-ros2 .
+      - run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py'
