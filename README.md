@@ -2,11 +2,108 @@
 
 URDFで記述した移動ロボットを既存のVRChatワールドに持ち込み、ROS 2から走らせるためのプロジェクトです。Gazeboで使っている機体記述、コントローラー、Nav2のノードを共用し、実験者と参加者が同じワールドでロボットを観察できることを目指します。
 
-主開発環境は **ROS 2 Lyrical** です。JazzyとHumbleも互換性の検証対象とします。初期構成では、この3環境で4パッケージをビルドし、両バックエンド向けに展開したURDFを `check_urdf` で検証しました。
+**差動二輪ロボット diffbot の試作版です。** ROS 2 Lyricalを主対象とし、Jazzy・Humbleでも動作を検査します。既存ワールドに追加のUdonやサーバーを置かず、アバターのFXとOSCを使う構成です。
+
+- 走行指令は `/cmd_vel`（TwistStamped）から `diff_drive_controller`、`VRChatSystem` の車輪状態、オドメトリを経てアバターに届きます。
+- センサーは `laser_link` に置いた19本のVRCRaycastから距離比を受け、`/scan`（LaserScan）として配信します。初期設定の対象はワールドの壁などです。
+- **検証範囲**　ROS 2側は実コントローラーと模擬OSC相手で統合テストを行います。Unity側は2022.3.22f1・Avatars SDK 3.10.3でのC#コンパイルまで確認しています。VRChat内での表示・実測・参加者間同期、Nav2による回避走行は未検証です。
+
+[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/runs/48951797264) ・ [検証用URDF](samples/diffbot.urdf) ・ [デモスクリプト](tools/osc_demo.py)
+
+## 1. Windowsでテスト用アバターを作る
+
+1. VCCでアバタープロジェクトの作業用コピーを開きます。Unity の **Window → Package Manager → ＋ → Add package from disk** から [unity/VRChatROS2/package.json](unity/VRChatROS2/package.json) を選びます。
+2. シーンのHierarchyで `VRCAvatarDescriptor` が付いたアバターのルートを選び、**Tools → VRChat ROS 2 → Create test avatar from URDF** を実行します。[samples/diffbot.urdf](samples/diffbot.urdf) を選ぶと、Xacroの展開は不要です。
+3. `(ROS 2 Test)` が付いた複製と、`Assets/VRChatROS2_…` に専用のFXとExpression Parametersができます。複製側のBlueprint IDは空にします。元のアバターを一時的に無効にし、複製を選択して **VRChat SDK → Show Control Panel → Builder → Build & Test** を実行します。アップロードは不要です。
+4. VRChatでSDK Test Avatarを選び、アクションメニューから **OSC → Enabled** をオンにします。平らな場所で正面を空け、アバターのスケールを等倍にします。原点は固定時のアバターの1 m前方です。
+
+同期パラメーターに25 bitの空きが必要です。FXをカスタマイズ済みの場合は、複製できるAnimator Controllerを使用してください。カスタムのAvatar Maskや他のビルドツールを使う場合は、生成した階層がFXのアニメーション対象に含まれることを確認してください。独自の実行時スクリプトはアバターに付けません。
+
+### ROS 2なしで10秒間の動作を試す
+
+Windows上のPython 3.9以降で、リポジトリ直下から実行します。外部Pythonパッケージは不要です。WindowsにPythonがない場合は、次節のDocker版デモを使えます。ROS 2ブリッジとの同時起動は避けてください。
+
+```powershell
+python tools/osc_demo.py
+```
+
+最初に原点を固定し、5秒で1 m前進、2秒で左90°旋回し、最後に固定を解除します。動作中に実験者が横に一歩動き、原点がずれないかを確認してください。端末の `front` は正面の距離です。更新がなければ `nan` を表示します。
+
+## 2. Docker DesktopでROS 2から走らせる
+
+Linuxコンテナーを有効にし、PowerShellでリポジトリ直下から実行します。次のビルドは初回にROS 2の依存パッケージを取得します。
+
+```powershell
+docker build -t vrchat-ros2 .
+docker run --rm --name vrchat-diffbot -p 127.0.0.1:9001:9001/udp vrchat-ros2
+```
+
+別のPowerShellから、まずコントローラーの状態を確認します。両方が `active` になってから、0.2 m/sで約2秒間の前進指令を送ります。最後の指令から0.5秒後にタイムアウトで停止します。
+
+```powershell
+docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 control list_controllers'
+docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 topic pub -r 10 --times 20 /cmd_vel geometry_msgs/msg/TwistStamped "{header: auto, twist: {linear: {x: 0.2}}}"'
+docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 topic echo /scan --once --qos-reliability best_effort'
+```
+
+コンテナーの停止は最初の端末で Ctrl+C を押します。WindowsにPythonがない場合は、上のコンテナーを停止後、同じイメージで10秒デモだけを実行できます。
+
+```powershell
+docker run --rm -p 127.0.0.1:9001:9001/udp vrchat-ros2 python3 -u tools/osc_demo.py --docker
+```
+
+### Ubuntu / WSL 2で直接使う場合
+
+ROS 2、colcon、rosdepを導入済みのUbuntuで実行します。配布版に合わせて `lyrical` を変更してください。
+
+```bash
+source /opt/ros/lyrical/setup.bash
+rosdep install --from-paths ros2 --ignore-src -r -y
+colcon build --base-paths ros2
+source install/setup.bash
+ros2 launch vrchat_ros2_examples diffbot.launch.py
+```
+
+別の端末で同じ環境をsourceし、`ros2 topic pub -r 10 --times 20 /cmd_vel geometry_msgs/msg/TwistStamped '{header: auto, twist: {linear: {x: 0.2}}}'` を実行します。Nav2を接続する場合も入力はTwistStampedです。マップ、自己位置推定、Nav2の設定は別途必要です。
+
+### OSC通信の切り分け
+
+| 通信 | 既定値 | 確認方法 |
+| --- | --- | --- |
+| ブリッジ → VRChat | UDP 9000 | VRChatのOSCデバッグ表示で `VRCROS_Z` などが変化するか確認 |
+| VRChat → ブリッジ | UDP 9001 | 正面の壁に近づけて `VRCROS_R09_Ratio` と `/scan` の変化を確認 |
+| ROS 2内 | `/diff_drive_controller/odom`、`/joint_states`、`/tf` | `ros2 topic echo /diff_drive_controller/odom --once` で位置を確認 |
+
+直接起動では送受信先がともに `127.0.0.1` です。別ホストからは `osc_host`、`osc_port`、`listen_host`、`listen_port` をlaunch引数で指定できます。WSL 2のNAT構成ではWindowsとlocalhostを共有できない場合があります。送信先の変更だけではVRChatからの戻り通信は転送されません。Docker Desktopの例では送信先に `host.docker.internal` を使い、Windowsのループバック上に受信用UDPポートを公開します。Windows側で9001番を別のOSCアプリが使っていないことも確認してください。
+
+## 座標系と計測上の制約
+
+| アバターのパラメーター | 内容 |
+| --- | --- |
+| `VRCROS_Lock` | Bool。VRCParentConstraintのFreeze To Worldを切り替える。 |
+| `VRCROS_X`, `VRCROS_Z` | Float。ROSの左方向を負のX、前方を正のZに変換し、5 mで正規化。 |
+| `VRCROS_Yaw` | Float。ROSの反時計回りのヨー角を符号反転してπで正規化。 |
+| `VRCROS_R00_Ratio` 〜 `VRCROS_R18_Ratio` | ローカル専用Float。右90°から左90°まで10°刻み。09が正面。 |
+
+- 車輪は理想的な速度追従を仮定します。位置は車輪状態からの推定値で、VRChat内の実測位置との照合や衝突による強制停止はありません。表示範囲は原点から各軸±5 mです。範囲外では姿勢の送信とスキャンの配信を保留します。
+- VRChatのOSC出力は変化時に届きます。各ビームを受信後 `scan_ttl`（既定0.25秒）だけ保持し、未受信・期限切れはNaN、最大距離5 mまでヒットしなければ+Infです。更新のない間は新しいスキャンを出しません。時刻はROS側での受信処理時刻で、19本の同時測定は保証されません。
+- SDK 3.10.3の生成設定は **Hit Worlds** です。他プレイヤーを測るにはVRCRaycast 1.1以降が使えるSDKとクライアントで、各RayのVersionと **Hit Worlds And Players** を設定して検証してください。
+- アンカー固定は各クライアントで実行されます。途中入室や同期遅延で固定位置がずれる可能性があるため、参加者間での位置一致は別途測定してください。Build & Testはローカル確認用です。
+- URDFは `base_link` を根とし、`laser_link` を含む木構造に対応します。box、sphere、cylinderのvisualと各jointの初期姿勢を読み込みます。車軸の高さはサンプル用の0.08 m固定です。メッシュ、材質、車輪の回転アニメーションには未対応です。
+
+## 自動テスト
+
+```bash
+python3 -m unittest discover -s tests -v
+docker build --build-arg DISTRO=lyrical -t vrchat-ros2 .
+docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py'
+```
+
+ビルド中に両バックエンドのURDFを検査し、同梱サンプルをXacroの出力と比較します。統合テストはコンテナー内のUDP 19000/19001を使い、車輪状態、旋回時のOSC、正面2.5 mの模擬観測、指令途絶時の停止を検査します。
 
 ## サンプルの機体記述を試す
 
-現在は差動二輪のサンプル機 `diffbot` のXacroを展開できます。`backend:=vrchat` と `backend:=gazebo` で生成結果を比較すると、左右の車輪ジョイント、速度指令・状態インターフェース、LiDAR取付位置は共通で、選択するハードウェアプラグイン名だけが変わります。車輪半径・車輪間隔・ジョイント名は [controllers.yaml](ros2/vrchat_ros2_examples/config/controllers.yaml) から読み込みます。
+差動二輪のサンプル機 `diffbot` のXacroを展開して比較できます。`backend:=vrchat` と `backend:=gazebo` で生成結果を比較すると、左右の車輪ジョイント、速度指令・状態インターフェース、LiDAR取付位置は共通で、選択するハードウェアプラグイン名だけが変わります。車輪半径・車輪間隔・ジョイント名は [controllers.yaml](ros2/vrchat_ros2_examples/config/controllers.yaml) から読み込みます。
 
 ROS 2、colcon、xacroを導入した環境で、リポジトリ直下から実行します。
 
@@ -21,7 +118,7 @@ xacro "$model" backend:=gazebo -o /tmp/diffbot-gazebo.urdf
 diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 ```
 
-差分には `gz_ros2_control/GazeboSimSystem` と `vrchat_ros2_control/VRChatSystem` が表示されます。ここで確認できるのは機体記述の生成までです。VRChat用ハードウェアプラグイン、仮想センサー、Unityのモデル生成ツールは今後実装します。
+差分には `gz_ros2_control/GazeboSimSystem` と `vrchat_ros2_control/VRChatSystem` が表示されます。Gazebo側はURDFの切替と構文検査までを対象にしています。
 
 ## リポジトリ構成
 
@@ -31,9 +128,9 @@ diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 | [ros2/vrchat_ros2_bridge](ros2/vrchat_ros2_bridge) | VRChatとの通信、ROSとUnityの座標変換、観測時刻の取り扱い。 |
 | [ros2/vrchat_ros2_plugins](ros2/vrchat_ros2_plugins) | 差動二輪の運動モデルや、VRChat内の距離観測から `sensor_msgs/msg/LaserScan` を生成するセンサー処理。 |
 | [ros2/vrchat_ros2_examples](ros2/vrchat_ros2_examples) | サンプル機のURDF/Xacroとコントローラー設定。 |
-| [unity/VRChatROS2](unity/VRChatROS2) | 展開済みURDFからアバター上のロボットを生成するUnityパッケージ。`Editor/` に生成ツール、`Runtime/` に組み込み用PrefabとAnimatorを置く。 |
+| [unity/VRChatROS2](unity/VRChatROS2) | 展開済みURDFからアバター上のロボットを生成するUnityパッケージ。`Editor/` が選択したアバターの複製と専用FXを生成する。 |
 
-## 最初に実現する実験
+## 目標とする実験（今後の検証）
 
 1. 研究室のロボットのURDFから、車体の外観とセンサー取付位置を反映したアバター用モデルを生成する。
 2. 実験者が対応アバターで既存ワールドに入室する。実験者が横を歩いても、ロボットは自分の位置と向きを保って走行する。
@@ -41,3 +138,10 @@ diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 4. 参加者が通路を横切ると、その観測に応じてNav2が減速・停止または迂回する。RVizの記録と、別の参加者から見えた停止位置を比較する。
 
 ツクヨミを含む既存ワールドへの通常の入室を想定しています。新しいワールドに移るときは、その場所の地図や初期姿勢を設定し、機体の記述とROS 2側のアプリケーションを再利用します。
+
+## 参考資料
+
+- [VRChat OSC Avatar Parameters](https://docs.vrchat.com/docs/osc-avatar-parameters)
+- [VRChat Constraints と Freeze To World](https://creators.vrchat.com/common-components/constraints/)
+- [VRCRaycast のパラメーターとバージョン差](https://creators.vrchat.com/avatars/avatar-components/raycast/)
+- [ros2_control の DiffBot 例](https://control.ros.org/lyrical/doc/ros2_control_demos/example_2/doc/userdoc.html)
