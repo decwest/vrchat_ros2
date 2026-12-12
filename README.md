@@ -6,16 +6,16 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 
 - 走行指令は `/cmd_vel`（TwistStamped）から `diff_drive_controller`、`VRChatSystem` の車輪状態、オドメトリを経てアバターに届きます。
 - センサーは `laser_link` に置いた19本のVRCRaycastから距離比を受け、`/scan`（LaserScan）として配信します。初期設定の対象はワールドの壁などです。
-- **検証範囲**　ROS 2側は実コントローラーと模擬OSC相手で統合テストを行います。Unity側は2022.3.22f1・Avatars SDK 3.10.3でのC#コンパイルまで確認しています。VRChat内での表示・実測・参加者間同期、Nav2による回避走行は未検証です。
+- **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)はローカルの1クライアントでの結果です。参加者間の同期とNav2による回避走行は未検証です。
 
-[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/runs/48951797264) ・ [検証用URDF](samples/diffbot.urdf) ・ [デモスクリプト](tools/osc_demo.py)
+[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/runs/48951797264) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
 
 ## 1. Windowsでテスト用アバターを作る
 
 1. VCCでアバタープロジェクトの作業用コピーを開きます。Unity の **Window → Package Manager → ＋ → Add package from disk** から [unity/VRChatROS2/package.json](unity/VRChatROS2/package.json) を選びます。
 2. シーンのHierarchyで `VRCAvatarDescriptor` が付いたアバターのルートを選び、**Tools → VRChat ROS 2 → Create test avatar from URDF** を実行します。[samples/diffbot.urdf](samples/diffbot.urdf) を選ぶと、Xacroの展開は不要です。
 3. `(ROS 2 Test)` が付いた複製と、`Assets/VRChatROS2_…` に専用のFXとExpression Parametersができます。複製側のBlueprint IDは空にします。元のアバターを一時的に無効にし、複製を選択して **VRChat SDK → Show Control Panel → Builder → Build & Test** を実行します。アップロードは不要です。
-4. VRChatでSDK Test Avatarを選び、アクションメニューから **OSC → Enabled** をオンにします。平らな場所で正面を空け、アバターのスケールを等倍にします。原点は固定時のアバターの1 m前方です。
+4. Windows版VRChatの **アバター → その他（Other）→ SDK Test Avatars** から複製を選び、適用します。デスクトップでは **R** でアクションメニューを開き、**OSC → Enabled** をオンにします。平らな場所で正面を空け、アバターのスケールを等倍にします。原点は固定時のアバターの1 m前方です。
 
 同期パラメーターに25 bitの空きが必要です。FXをカスタマイズ済みの場合は、複製できるAnimator Controllerを使用してください。カスタムのAvatar Maskや他のビルドツールを使う場合は、生成した階層がFXのアニメーション対象に含まれることを確認してください。独自の実行時スクリプトはアバターに付けません。
 
@@ -31,19 +31,39 @@ python tools/osc_demo.py
 
 ## 2. Docker DesktopでROS 2から走らせる
 
-Linuxコンテナーを有効にし、PowerShellでリポジトリ直下から実行します。次のビルドは初回にROS 2の依存パッケージを取得します。
+Linuxコンテナーを有効にし、PowerShellまたはDocker Desktopと連携したWSL 2のUbuntuで、リポジトリ直下から実行します。次のビルドは初回にROS 2の依存パッケージを取得します。
 
 ```powershell
 docker build -t vrchat-ros2 .
 docker run --rm --name vrchat-diffbot -p 127.0.0.1:9001:9001/udp vrchat-ros2
 ```
 
-別のPowerShellから、まずコントローラーの状態を確認します。両方が `active` になってから、0.2 m/sで約2秒間の前進指令を送ります。最後の指令から0.5秒後にタイムアウトで停止します。
+別の端末で次を実行し、`joint_state_broadcaster` と `diff_drive_controller` が両方 `active` になったことを確認します。
 
 ```powershell
 docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 control list_controllers'
+```
+
+### 前進・左旋回と距離の記録
+
+次の例は初期位置から1 m前進して左に90°旋回し、旋回後の向きに0.6 m前進してから0.6 m後退します。最初の前方と旋回後の進路に十分な空間を確保してください。障害物による自動停止はありません。旋回までで終える場合は `--round-trip` を外します。
+
+```powershell
+docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && python3 -u tools/drive_trial.py --round-trip --csv /tmp/trial.csv'
+docker cp vrchat-diffbot:/tmp/trial.csv ./trial.csv
+```
+
+- この試験は起動直後の仮想diffbot専用です。他の速度指令は止めてください。各区間の終端でゼロ速度を送り、オドメトリの更新が途絶えた場合も停止を指示します。
+- CSVは `/scan` 1件ごとに区間、スキャンと直近のオドメトリの時刻（ns）、位置（m）、ヨー角（rad）、右から左の19距離（m）を記録します。正面は `r09_m` です。両時刻は別々で、各ビームには保持中の値も含まれます。
+- CSVが不要なら `--csv /tmp/trial.csv` を外せます。コンテナー内の既存ファイルは上書きしません。再試験時は保存先を変えるか前回の記録を退避し、コンテナーを起動し直して原点をリセットします。
+- オドメトリはVRChatが未接続でも進みます。`LaserScan: 0 messages` の場合は[OSC通信](#osc通信の切り分け)を確認してください。走行後に `ros2 topic echo /scan --once` を起動すると、次の距離変化まで待つことがあります。
+
+### 速度指令を手動で試す場合
+
+上の試験とは別に、次の例では0.2 m/sの前進指令を10 Hzで20回送り、最後の指令から0.5秒後にタイムアウトで停止させます。距離を観察するには、速度指令を送る前に別の端末で `docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 topic echo /scan --once --qos-reliability best_effort'` を実行します。
+
+```powershell
 docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 topic pub -r 10 --times 20 /cmd_vel geometry_msgs/msg/TwistStamped "{header: auto, twist: {linear: {x: 0.2}}}"'
-docker exec vrchat-diffbot bash -lc 'source /ws/install/setup.bash && ros2 topic echo /scan --once --qos-reliability best_effort'
 ```
 
 コンテナーの停止は最初の端末で Ctrl+C を押します。WindowsにPythonがない場合は、上のコンテナーを停止後、同じイメージで10秒デモだけを実行できます。
@@ -76,6 +96,21 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 
 直接起動では送受信先がともに `127.0.0.1` です。別ホストからは `osc_host`、`osc_port`、`listen_host`、`listen_port` をlaunch引数で指定できます。WSL 2のNAT構成ではWindowsとlocalhostを共有できない場合があります。送信先の変更だけではVRChatからの戻り通信は転送されません。Docker Desktopの例では送信先に `host.docker.internal` を使い、Windowsのループバック上に受信用UDPポートを公開します。Windows側で9001番を別のOSCアプリが使っていないことも確認してください。
 
+## 走行記録
+
+2026-12-12に、WSL 2のUbuntu 22.04からDocker DesktopのLyricalイメージを起動し、Windows版VRChatで確認しました。Unity 2022.3.22f1・Avatars SDK 3.10.3の **Build & Test** で作ったローカルアバターを使用しました。
+
+初回は前進と左旋回を目視で確認しました。次の表は `--round-trip` 付きの再試験で、各区間の最後に受信したスキャンと直近のオドメトリです。
+
+| 区間 | オドメトリ (x, y) [m] | ヨー角 | 正面距離 [m] | スキャン数 |
+| --- | ---: | ---: | ---: | ---: |
+| 直進 | (0.997, 0.000) | 0.00° | 更新なし | 231 |
+| 左旋回 | (0.997, 0.000) | 89.75° | 1.617 | 112 |
+| 旋回後の前進 | (1.000, 0.597) | 89.75° | 1.020 | 163 |
+| 後退 | (0.997, 0.002) | 89.75° | 1.615 | 132 |
+
+計638件のスキャンを受信し、走行全体で19方向すべてに有限の距離が得られました。旋回後の前進ではオドメトリのyが約0.597 m増え、正面距離が約0.597 m縮まりました。停止後の左右車輪速度はともに0 rad/sでした。距離やスキャン数はワールドや開始位置によって変わります。ワールド内の絶対座標や角度を独立に測定した値ではありません。
+
 ## 座標系と計測上の制約
 
 | アバターのパラメーター | 内容 |
@@ -99,7 +134,7 @@ docker build --build-arg DISTRO=lyrical -t vrchat-ros2 .
 docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py'
 ```
 
-ビルド中に両バックエンドのURDFを検査し、同梱サンプルをXacroの出力と比較します。統合テストはコンテナー内のUDP 19000/19001を使い、車輪状態、旋回時のOSC、正面2.5 mの模擬観測、指令途絶時の停止を検査します。
+ビルド中に両バックエンドのURDFを検査し、同梱サンプルをXacroの出力と比較します。統合テストはコンテナー内のUDP 19000/19001を使い、車輪状態、旋回時のOSC、正面2.5 mの模擬観測、指令途絶時の停止を検査します。続いて仮想機体を原点から起動し直し、走行試験のCSVで各区間の到達位置、模擬距離の往復変化、未受信方向のNaNを検査します。
 
 ## サンプルの機体記述を試す
 
@@ -141,6 +176,7 @@ diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 
 ## 参考資料
 
+- [VRChat Local Avatar Testing](https://creators.vrchat.com/avatars/#local-avatar-testing)
 - [VRChat OSC Avatar Parameters](https://docs.vrchat.com/docs/osc-avatar-parameters)
 - [VRChat Constraints と Freeze To World](https://creators.vrchat.com/common-components/constraints/)
 - [VRCRaycast のパラメーターとバージョン差](https://creators.vrchat.com/avatars/avatar-components/raycast/)

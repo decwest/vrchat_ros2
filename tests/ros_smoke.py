@@ -1,10 +1,14 @@
 """Run inside the isolated ROS test container, with no VRChat client."""
 
+import csv
 import math
 import os
+from pathlib import Path
 import signal
 import socket
 import subprocess
+import sys
+import tempfile
 import time
 
 import rclpy
@@ -15,6 +19,7 @@ from vrchat_ros2_bridge.osc import PREFIX, messages, packet
 
 
 def exercise(sock, process):
+    rclpy.init()
     node = rclpy.create_node("diffbot_smoke")
     pub = node.create_publisher(TwistStamped, "/cmd_vel", 10)
     observed = set()
@@ -72,8 +77,48 @@ def exercise(sock, process):
     raise TimeoutError(f"observed={observed}, pose={pose}")
 
 
-if __name__ == "__main__":
-    os.environ["ROS_DOMAIN_ID"] = "81"
+def exercise_trial(sock, process):
+    # Wait for the first odometry packet before running the user-facing CLI.
+    sock.settimeout(45)
+    sock.recv(4096)
+    sock.settimeout(0.1)
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "trial.csv"
+        trial = subprocess.Popen([sys.executable, "tools/drive_trial.py",
+                                  "--round-trip", "--csv", str(path)])
+        try:
+            deadline = time.monotonic() + 45
+            while trial.poll() is None:
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("Trial timed out or launch exited early")
+                try:
+                    data = sock.recv(4096)
+                except socket.timeout:
+                    continue
+                # A synthetic wall normal to the second straight leg.
+                for name, value in messages(data):
+                    if name == PREFIX + "X":
+                        sock.sendto(packet("R09_Ratio", 0.5 + value), ("127.0.0.1", 19001))
+            assert trial.returncode == 0, trial.returncode
+        finally:
+            if trial.poll() is None:
+                trial.terminate()
+                trial.wait(timeout=5)
+
+        with path.open(newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        ends = {row["phase"]: row for row in rows}
+        assert list(ends) == ["straight", "turn", "approach", "return"], ends
+        assert abs(float(ends["straight"]["x_m"]) - 1.0) < 0.02
+        assert abs(float(ends["turn"]["yaw_rad"]) - math.pi / 2) < math.radians(2)
+        assert abs(float(ends["approach"]["r09_m"]) - 1.9) < 0.03
+        assert abs(float(ends["return"]["r09_m"]) - 2.5) < 0.03
+        assert all(math.isnan(float(row["r08_m"])) for row in rows)
+        print("PASS: drive trial, round trip, scan CSV")
+
+
+def run(test, domain):
+    os.environ["ROS_DOMAIN_ID"] = domain
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)
@@ -82,9 +127,14 @@ if __name__ == "__main__":
             "osc_port:=19000", "listen_port:=19001",
         ])
         try:
-            rclpy.init()
-            exercise(sock, launch)
+            test(sock, launch)
         finally:
-            rclpy.try_shutdown()
+            if rclpy.ok():
+                rclpy.try_shutdown()
             launch.send_signal(signal.SIGINT)
             launch.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    run(exercise, "81")
+    run(exercise_trial, "82")
