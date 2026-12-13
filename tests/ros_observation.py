@@ -18,14 +18,12 @@ def run():
     rclpy.init(args=["--ros-args", "-p", "listen_port:=19010"])
     node = PosePublisher()
     records = {"pose": []}
-    subscriptions = [node.create_subscription(PoseStamped, "vrchat/pose", records["pose"].append,
-                                               qos_profile_sensor_data)]
+    node.create_subscription(PoseStamped, "vrchat/pose", records["pose"].append, qos_profile_sensor_data)
     for name in ("color", "depth"):
         for suffix, cls in (("image_raw", Image), ("camera_info", CameraInfo)):
             key = name + "/" + suffix
             records[key] = []
-            subscriptions.append(node.create_subscription(cls, "vrchat/camera/" + key,
-                                                          records[key].append, qos_profile_sensor_data))
+            node.create_subscription(cls, "vrchat/camera/" + key, records[key].append, qos_profile_sensor_data)
 
     def spin_until(done):
         until = time.monotonic() + 5
@@ -35,7 +33,9 @@ def run():
             rclpy.spin_once(node, timeout_sec=.05)
 
     try:
-        spin_until(lambda: all(s.get_publisher_count() for s in subscriptions))
+        # Humble supports matching counts on publishers across all five topics.
+        publishers = [node.pose_pub, *[pub for pair in node.cameras.values() for pub in pair]]
+        spin_until(lambda: all(pub.get_subscription_count() for pub in publishers))
         sample = Observation(41, Pose(2, -1, math.pi / 2), .08)
         target = ("127.0.0.1", 19010)
         rgb = bytes((123, 12, 77)) * (WIDTH * HEIGHT)
