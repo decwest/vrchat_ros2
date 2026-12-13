@@ -21,6 +21,7 @@ class Bridge(Node):
         port = self.declare_parameter("osc_port", 9000).value
         bind = self.declare_parameter("listen_host", "127.0.0.1").value
         listen = self.declare_parameter("listen_port", 9001).value
+        self.compensate_yaw = self.declare_parameter("compensate_yaw", False).value
         self.frame = self.declare_parameter("scan_frame", "laser_link").value
         self.rays = scan.ScanBuffer(self.declare_parameter("scan_ttl", 0.25).value)
         self.target = (socket.gethostbyname(host), port)
@@ -40,7 +41,7 @@ class Bridge(Node):
         q = pose.orientation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y**2 + q.z**2))
         try:
-            packets = pose_packets(pose.position.x, pose.position.y, yaw)
+            packets = pose_packets(pose.position.x, pose.position.y, yaw, compensate=self.compensate_yaw)
             for data in packets:
                 self.sock.sendto(data, self.target)
             self.locked = True

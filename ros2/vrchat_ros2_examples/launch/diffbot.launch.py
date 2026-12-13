@@ -22,6 +22,7 @@ def generate_launch_description():
         "listen_host": ("127.0.0.1", str),
         "listen_port": ("9001", int),
         "scan_ttl": ("0.25", float),
+        "compensate_yaw": ("false", bool),
     }
     actions = [DeclareLaunchArgument(name, default_value=default)
                for name, (default, _) in bridge_args.items()]

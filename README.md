@@ -6,9 +6,10 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 
 - 走行指令は `/cmd_vel`（TwistStamped）から `diff_drive_controller`、`VRChatSystem` の車輪状態、オドメトリを経てアバターに届きます。
 - センサーは `laser_link` に置いた19本のVRCRaycastから距離比を受け、`/scan`（LaserScan）として配信します。初期設定の対象はワールドの壁などです。
+- 実験用の [PosePublisher](docs/pose_publisher.md) は、VRChatが描画した機体の位置と向きを `/vrchat/pose` に配信します。[カメラ版](docs/camera_trial.md)では機体視点の80 × 60 pxのRGB、深度、`CameraInfo` も取得できます。
 - **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)はローカルの1クライアントでの結果です。参加者間の同期とNav2による回避走行は未検証です。
 
-[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/runs/48955364901) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
+[3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml?query=branch%3Aprototype%2Fdiffbot-osc) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
 
 ## 設計と開発計画
 
@@ -18,6 +19,7 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 - [プラグイン](docs/plugins.md) — 現在の実装と、全方位移動や共通の機体記述に向けた設計
 - [センサー](docs/sensors.md) — 距離の解釈、機体の位置・姿勢とRGB-Dの検証方法
 - [位置・姿勢の計測手順](docs/pose_trial.md) ・ [実際の走行と精度比較](docs/pose_results.md) — シェーダーによる描画姿勢、Contactによる相対姿勢、ROS 2のオドメトリを照合
+- [PosePublisherの設計と起動](docs/pose_publisher.md) ・ [RGB-Dの走行結果と再現手順](docs/camera_trial.md) — Windowsで読み取った姿勢と画像をDockerのROS 2へ配信
 - [ロードマップ](docs/roadmap.md) — diffbotの走行実験からカステラちゃんの導入、ツクヨミでの実験まで
 - [関連事例](docs/related_work.md) — 先行実装から利用できる知見と、追加検証が必要な点
 
@@ -31,6 +33,8 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 同期パラメーターに25 bitの空きが必要です。FXをカスタマイズ済みの場合は、複製できるAnimator Controllerを使用してください。カスタムのAvatar Maskや他のビルドツールを使う場合は、生成した階層がFXのアニメーション対象に含まれることを確認してください。独自の実行時スクリプトはアバターに付けません。
 
 **位置・姿勢も計測する場合**は、手順2で **Create pose test avatar from URDF** を選び、`(ROS 2 Pose)` を適用します。[計測手順](docs/pose_trial.md)に従い、Windows側で画面左上のマーカーを読み取ります。通常の走行と距離計測にはこの追加手順は不要です。
+
+**位置・姿勢とRGB-Dを計測する場合**は、手順2で **Create camera test avatar from URDF** を選び、`(ROS 2 Camera)` を適用します。[カメラ用の起動手順](docs/camera_trial.md#再現手順)では、観測用UDP 9010を追加し、45°刻みの生成FXに合わせてヨー角補正を有効にします。
 
 ### ROS 2なしで10秒間の動作を試す
 
@@ -97,6 +101,8 @@ source install/setup.bash
 ros2 launch vrchat_ros2_examples diffbot.launch.py
 ```
 
+生成した45°刻みのFXでは、起動引数 `compensate_yaw:=true` で[回転補間のずれ](docs/pose_results.md#四隅と回転補間)を補正できます。異なるキー間隔や補間方式のFXにも従来の指令を送れるように、省略時は無効です。
+
 別の端末で同じ環境をsourceし、`ros2 topic pub -r 10 --times 20 /cmd_vel geometry_msgs/msg/TwistStamped '{header: auto, twist: {linear: {x: 0.2}}}'` を実行します。Nav2を接続する場合も入力はTwistStampedです。マップ、自己位置推定、Nav2の設定は別途必要です。
 
 ### OSC通信の切り分け
@@ -105,6 +111,7 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 | --- | --- | --- |
 | ブリッジ → VRChat | UDP 9000 | VRChatのOSCデバッグ表示で `VRCROS_Z` などが変化するか確認 |
 | VRChat → ブリッジ | UDP 9001 | 正面の壁に近づけて `VRCROS_R09_Ratio` と `/scan` の変化を確認 |
+| Windowsの読み取りツール → PosePublisher（任意） | UDP 9010 | 画面左上のマーカーと `/vrchat/pose` の更新を確認 |
 | ROS 2内 | `/diff_drive_controller/odom`、`/joint_states`、`/tf` | `ros2 topic echo /diff_drive_controller/odom --once` で位置を確認 |
 
 直接起動では送受信先がともに `127.0.0.1` です。別ホストからは `osc_host`、`osc_port`、`listen_host`、`listen_port` をlaunch引数で指定できます。WSL 2のNAT構成ではWindowsとlocalhostを共有できない場合があります。送信先の変更だけではVRChatからの戻り通信は転送されません。Docker Desktopの例では送信先に `host.docker.internal` を使い、Windowsのループバック上に受信用UDPポートを公開します。Windows側で9001番を別のOSCアプリが使っていないことも確認してください。
@@ -124,6 +131,8 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 
 計638件のスキャンを受信し、走行全体で19方向すべてに有限の距離が得られました。旋回後の前進ではオドメトリのyが約0.597 m増え、正面距離が約0.597 m縮まりました。停止後の左右車輪速度はともに0 rad/sでした。距離やスキャン数はワールドや開始位置によって変わります。ワールド内の絶対座標や角度を独立に測定した値ではありません。
 
+2026-12-13には[姿勢の比較試験](docs/pose_results.md)に続いて[RGB-D版で走行](docs/camera_trial.md)しました。25秒間で姿勢と画像の組を742組受信しました。機体を停止して実験者だけが動いた別の試験では、姿勢を読めても画像を約3.2秒間取得できない区間がありました。
+
 ## 座標系と計測上の制約
 
 | アバターのパラメーター | 内容 |
@@ -133,7 +142,7 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 | `VRCROS_Yaw` | Float。ROSの反時計回りのヨー角を符号反転してπで正規化。 |
 | `VRCROS_R00_Ratio` 〜 `VRCROS_R18_Ratio` | ローカル専用Float。右90°から左90°まで10°刻み。09が正面。 |
 
-- 車輪は理想的な速度追従を仮定します。位置は車輪状態からの推定値で、VRChat内の実測位置との照合や衝突による強制停止はありません。表示範囲は原点から各軸±5 mです。範囲外では姿勢の送信とスキャンの配信を保留します。
+- 車輪は理想的な速度追従を仮定します。オドメトリは車輪状態から計算します。PosePublisherの観測は比較用です。衝突による強制停止はありません。表示範囲は原点から各軸±5 mです。範囲外では姿勢の送信とスキャンの配信を保留します。
 - VRChatのOSC出力は変化時に届きます。各ビームを受信後 `scan_ttl`（既定0.25秒）だけ保持し、未受信・期限切れはNaN、最大距離5 mまでヒットしなければ+Infです。更新のない間は新しいスキャンを出しません。時刻はROS側での受信処理時刻で、19本の同時測定は保証されません。
 - SDK 3.10.3の生成設定は **Hit Worlds** です。他プレイヤーを測るにはVRCRaycast 1.1以降が使えるSDKとクライアントで、各RayのVersionと **Hit Worlds And Players** を設定して検証してください。
 - アンカー固定は各クライアントで実行されます。途中入室や同期遅延で固定位置がずれる可能性があるため、参加者間での位置一致は別途測定してください。Build & Testはローカル確認用です。
@@ -144,10 +153,12 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 ```bash
 python3 -m unittest discover -s tests -v
 docker build --build-arg DISTRO=lyrical -t vrchat-ros2 .
-docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py'
+docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py'
 ```
 
 ビルド中に両バックエンドのURDFを検査し、同梱サンプルをXacroの出力と比較します。統合テストはコンテナー内のUDP 19000/19001を使い、車輪状態、旋回時のOSC、正面2.5 mの模擬観測、指令途絶時の停止を検査します。続いて仮想機体を原点から起動し直し、走行試験のCSVで各区間の到達位置、模擬距離の往復変化、未受信方向のNaNを検査します。
+
+[観測の統合テスト](tests/ros_observation.py)はUDP 19010に模擬データを送り、描画時刻の重複排除、姿勢だけの入力、画像の欠測、深度と色の符号化、`CameraInfo` と時刻の一致を確認します。実際の描画には別途[Unityでの検証](docs/camera_trial.md#unityでの距離と位置合わせの検証)を使います。
 
 ## サンプルの機体記述を試す
 
@@ -174,7 +185,7 @@ diff -u /tmp/diffbot-gazebo.urdf /tmp/diffbot-vrchat.urdf
 | --- | --- |
 | [ros2/vrchat_ros2_control](ros2/vrchat_ros2_control) | `ros2_control` のハードウェアプラグイン。左右車輪の速度指令を受け、台車モデルから車輪の状態を返す。 |
 | [ros2/vrchat_ros2_bridge](ros2/vrchat_ros2_bridge) | VRChatとの通信、ROSとUnityの座標変換、観測時刻の取り扱い。 |
-| [ros2/vrchat_ros2_plugins](ros2/vrchat_ros2_plugins) | VRChat内で観測した距離比をビームごとに保持し、`LaserScan` 用の距離列を生成する。 |
+| [ros2/vrchat_ros2_plugins](ros2/vrchat_ros2_plugins) | `LaserScan` 用の距離列、姿勢の復号・座標変換、姿勢と画像の転送形式を扱う。 |
 | [ros2/vrchat_ros2_examples](ros2/vrchat_ros2_examples) | サンプル機のURDF/Xacroとコントローラー設定。 |
 | [unity/VRChatROS2](unity/VRChatROS2) | 展開済みURDFからアバター上のロボットを生成するUnityパッケージ。`Editor/` が選択したアバターの複製と専用FXを生成する。 |
 

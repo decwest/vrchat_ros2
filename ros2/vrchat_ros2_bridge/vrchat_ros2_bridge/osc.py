@@ -21,13 +21,24 @@ def packet(name, value):
     return address + _string(",f") + struct.pack(">f", value)
 
 
-def pose_packets(x, y, yaw):
+def compensate_yaw(angle):
+    """Invert normalized linear quaternion interpolation between 45-degree FX keys."""
+    step = math.pi / 4
+    start = math.floor(angle / step) * step
+    half = (angle - start) / 2
+    weight = math.sin(half) / (math.sin(half) + math.sin(step / 2 - half))
+    return start + weight * step
+
+
+def pose_packets(x, y, yaw, *, compensate=False):
     """ROS odom (forward, left, CCW) -> Unity (right, forward, clockwise)."""
     if not all(map(math.isfinite, (x, y, yaw))):
         raise ValueError("non-finite pose")
     if max(abs(x), abs(y)) > EXTENT:
         raise ValueError("outside the +/-5 m avatar workspace")
     angle = math.atan2(math.sin(yaw), math.cos(yaw))
+    if compensate:
+        angle = compensate_yaw(angle)
     return (packet("X", -y / EXTENT), packet("Z", x / EXTENT),
             packet("Yaw", -angle / math.pi), packet("Lock", True))
 

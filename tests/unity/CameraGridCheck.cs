@@ -1,0 +1,107 @@
+// Copy into Assets/Editor in a local test project. GPU batch mode only.
+// -executeMethod CameraGridCheck.Run -cameraScene Assets/CameraLab.unity -cameraOutput <new directory>
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+public static class CameraGridCheck
+{
+    private static string Argument(string key)
+    {
+        var args = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(args, key);
+        if (i < 0 || i + 1 >= args.Length) throw new ArgumentException(key);
+        return args[i+1];
+    }
+
+    private static Transform Board(Color color)
+    {
+        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Unlit/Color")) { color = color };
+        return cube.transform;
+    }
+
+    public static void Run()
+    {
+        if (!Application.isBatchMode) throw new InvalidOperationException("Batch test only.");
+        string folder = Argument("-cameraOutput");
+        if (Directory.Exists(folder)) throw new IOException("Choose a new output directory.");
+        Directory.CreateDirectory(folder);
+        EditorSceneManager.OpenScene(Argument("-cameraScene"));
+        var source = Object.FindObjectsOfType<Transform>(true).Single(t => t.name == "VRCROS_CameraRig");
+        var rig = Object.Instantiate(source.gameObject).transform;
+        source.root.gameObject.SetActive(false);
+        rig.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        rig.gameObject.SetActive(true);
+        rig.Find("VRCROS_CameraGrid").gameObject.layer = 10;
+        var color = rig.Find("Color").GetComponent<Camera>();
+        var depth = rig.Find("Depth").GetComponent<Camera>();
+        color.cullingMask = depth.cullingMask = 1 << 0;
+        var viewer = new GameObject("Viewer").AddComponent<Camera>();
+        viewer.cullingMask = 1 << 10;
+        viewer.clearFlags = CameraClearFlags.SolidColor;
+        viewer.backgroundColor = Color.black;
+        var target = new RenderTexture(640, 480, 24, RenderTextureFormat.ARGB32);
+        var copy = new Texture2D(640, 480, TextureFormat.RGBA32, false);
+        var previous = RenderTexture.active;
+        try
+        {
+            viewer.targetTexture = target;
+            var wall = Board(Color.green);
+            wall.localScale = new Vector3(20, 20, .02f);
+            void Measure(string name)
+            {
+                color.Render();
+                depth.Render();
+                viewer.Render();
+                RenderTexture.active = target;
+                copy.ReadPixels(new Rect(0, 0, 640, 480), 0, 0);
+                copy.Apply();
+                RenderTexture.active = previous;
+                var src = copy.GetRawTextureData();
+                var tile = new byte[480 * 240 * 4];
+                for (int y = 0; y < 240; y++)
+                for (int x = 0; x < 480; x++)
+                {
+                    int offset = ((479 - 160 - y) * 640 + 8 + x) * 4;
+                    int dest = (y * 480 + x) * 4;
+                    tile[dest] = src[offset+2];
+                    tile[dest+1] = src[offset+1];
+                    tile[dest+2] = src[offset];
+                    tile[dest+3] = 255;
+                }
+                File.WriteAllBytes(Path.Combine(folder, name + ".bgra"), tile);
+                Debug.Log("CAMERA sample " + name + " " + color.aspect + " " + depth.targetTexture.format);
+            }
+            foreach (var mm in new[] { 0, 500, 1000, 1235, 2000, 4000, 7500 })
+            {
+                wall.gameObject.SetActive(mm > 0);
+                wall.position = Vector3.forward * (mm * .001f + .01f);
+                Measure("wall" + mm);
+            }
+            wall.position = Vector3.forward * 2.01f;
+            var sign = Board(Color.red);
+            sign.position = new Vector3(-.30f, .2f, 1.01f);
+            sign.localScale = new Vector3(.32f, .24f, .02f);
+            Measure("sign");
+            viewer.transform.SetPositionAndRotation(new Vector3(2, 1.7f, -2), Quaternion.Euler(20, 105, 0));
+            Measure("viewer");
+            rig.rotation = Quaternion.Euler(0, -10, 0);
+            Measure("turn");
+            rig.SetPositionAndRotation(new Vector3(0, 0, .6f), Quaternion.identity);
+            Measure("forward");
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            viewer.targetTexture = null;
+            target.Release();
+            Object.DestroyImmediate(target);
+            Object.DestroyImmediate(copy);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        }
+    }
+}

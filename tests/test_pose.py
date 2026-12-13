@@ -143,7 +143,7 @@ class GridTests(unittest.TestCase):
     def test_yaw_experiment_inverts_45_degree_blend(self):
         for degree in range(-180, 181):
             angle = math.radians(degree)
-            sent = pose_trial.compensate_yaw(angle)
+            sent = osc.compensate_yaw(angle)
             start = math.radians(45 * (degree // 45))
             t = (sent - start) / (math.pi / 4)
             blended = (1 - t) + t * complex(math.cos(math.pi / 8), math.sin(math.pi / 8))

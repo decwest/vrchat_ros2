@@ -125,7 +125,7 @@ namespace Decwest.VRChatROS2
             EditorUtility.SetDirty(tree);
         }
 
-        internal void LocalProbe(Transform grid)
+        internal void LocalProbe(Transform grid, Transform cameraRig)
         {
             if (!fx.parameters.Any(p => p.name == "IsLocal"))
                 fx.AddParameter("IsLocal", AnimatorControllerParameterType.Bool);
@@ -138,6 +138,9 @@ namespace Decwest.VRChatROS2
             {
                 var clip = new AnimationClip { name = state.name };
                 Curve(clip, path, typeof(MeshRenderer), "m_Enabled", state == on ? 1 : 0);
+                if (cameraRig)
+                    Curve(clip, AnimationUtility.CalculateTransformPath(cameraRig, root),
+                        typeof(GameObject), "m_IsActive", state == on ? 1 : 0);
                 AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
                 state.motion = clip;
                 state.writeDefaultValues = false;

@@ -7,7 +7,7 @@
 | [シェーダー](../unity/VRChatROS2/Runtime/PoseGrid.shader) | 機体に固定したRendererのワールド変換を画面左上に表示し、[Pythonで復号](../ros2/vrchat_ros2_plugins/vrchat_ros2_plugins/pose.py) | ローカル描画時のワールド座標、機体の高さとヨー角、開始時からの移動。原点自体が動いた場合も検出できる |
 | [ContactとOSC](../unity/VRChatROS2/Editor/PoseProbe.cs) | 実験原点の受信器で、機体の中心と1 m前方の2点の相対座標を取得 | 原点に対する平面姿勢。原点と機体が一緒に動くと、その移動は分からない |
 
-いずれも表示用指令とは別に取得します。クライアント間の位置の一致や物理衝突は保証しません。現段階の出力は評価用CSVです。`/ground_truth/pose` の配信や既存のTFの上書きは行いません。
+いずれも表示用指令とは別に取得します。クライアント間の位置の一致や物理衝突は保証しません。このページでは2方式を評価用CSVに記録します。シェーダーの観測をROS 2に配信する場合は [PosePublisher](pose_publisher.md) を使います。`/ground_truth/pose` の配信や既存のTFの上書きは行いません。
 
 [実際の走行と精度比較](pose_results.md)に、停止姿勢、実験者が移動したときの変化、欠測、回転補間の影響をまとめています。
 

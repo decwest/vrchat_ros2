@@ -1,0 +1,109 @@
+"""Passive Windows shader reader. Optionally send validated samples to localhost."""
+
+import argparse
+from collections import Counter
+import csv
+import math
+from pathlib import Path
+import socket
+import time
+
+from pose_trial import GridReader
+from vrchat_ros2_plugins.observation import newer, pack
+from vrchat_ros2_plugins.pose import decode_grid
+
+
+def read_panel(reader):
+    # One display capture ties the pose and panel to the same desktop sample.
+    # Do not keep the space between the marker and the camera panel.
+    state, view = reader.grab(480, 392)
+    if view is None:
+        return state, None, None
+    stride = 480 * 4
+    marker = b"".join(view[y * stride:y * stride + 512] for y in range(32))
+    sample = decode_grid(marker)
+    if sample is None:
+        return "invalid", None, None
+    return "ok", sample, memoryview(view)[152 * stride:]
+
+
+def stream(args, reader, sock, output):
+    if args.camera:
+        import numpy as np
+        from camera_grid import decode_camera
+    if output:
+        output.writerow(["elapsed_s", "read_unix_ns", "status", "network_ms",
+                         "world_x", "world_y", "world_yaw", "height_m",
+                         "intact_fraction", "valid_depth", "center_m", "mean_rgb", "rgb_change"])
+    counts = Counter()
+    last_tick = previous_rgb = None
+    start = time.perf_counter()
+    try:
+        while True:
+            before = time.perf_counter()
+            elapsed = before - start
+            if args.seconds and elapsed >= args.seconds:
+                break
+            if args.camera:
+                status, sample, panel = read_panel(reader)
+            else:
+                status, sample = reader.read()
+            read_ns = time.time_ns()
+            pose, metrics = ("",) * 5, ("",) * 5
+            if sample and not newer(sample.network_ms, last_tick):
+                status, sample = "old_tick", None
+            if sample:
+                last_tick = sample.network_ms
+                pose = (last_tick, *sample.pose, sample.height)
+                data = pack(sample)
+                if args.camera:
+                    rgb, depth, intact = decode_camera(panel)
+                    if rgb is None:
+                        status = "pose_only"
+                        metrics = (intact, "", "", "", "")
+                        previous_rgb = None
+                    else:
+                        center = depth[29:31, 39:41]
+                        change = (float(np.abs(rgb.astype(np.int16) - previous_rgb).mean())
+                                  if previous_rgb is not None else "")
+                        previous_rgb = rgb
+                        metrics = (intact, int(np.isfinite(depth).sum()),
+                                   float(np.nanmedian(center)) if np.isfinite(center).any() else "",
+                                   float(rgb.mean()), change)
+                        data = pack(sample, rgb.tobytes(), depth.astype("<f4", copy=False).tobytes())
+                if sock:
+                    sock.sendto(data, ("127.0.0.1", args.publish))
+            elif status != "old_tick":
+                previous_rgb = None
+            counts[status] += 1
+            if output:
+                output.writerow([elapsed, read_ns, status, *pose, *metrics])
+            time.sleep(max(0, 1 / 30 - (time.perf_counter() - before)))
+    except KeyboardInterrupt:
+        pass
+    print("RGB-D" if args.camera else "Pose", dict(counts))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--camera", action="store_true", help="include the camera panel; requires NumPy")
+    parser.add_argument("--publish", type=int, metavar="PORT", help="send to local ROS receiver (usually 9010)")
+    parser.add_argument("--seconds", type=float, help="duration, otherwise run until interrupted")
+    parser.add_argument("--csv", type=Path, help="new file for metrics only, no images")
+    args = parser.parse_args()
+    if args.seconds is not None and (not math.isfinite(args.seconds) or args.seconds <= 0):
+        parser.error("--seconds must be finite and positive")
+    if args.publish is not None and not 1 <= args.publish <= 65535:
+        parser.error("invalid UDP port")
+    reader = GridReader()
+    with reader.capture, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        output = args.csv.open("x", newline="", encoding="utf-8") if args.csv else None
+        try:
+            stream(args, reader, udp if args.publish else None, csv.writer(output) if output else None)
+        finally:
+            if output:
+                output.close()
+
+
+if __name__ == "__main__":
+    main()

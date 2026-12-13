@@ -16,6 +16,13 @@ from vrchat_ros2_plugins import scan
 
 
 class PoseTests(unittest.TestCase):
+    def test_yaw_compensation_is_opt_in_and_wraps_before_mapping(self):
+        angle = math.radians(10)
+        for compensate, expected in [(False, 10.0), (True, 10.11187756)]:
+            for sign in (-1, 1):
+                packet = osc.pose_packets(0, 0, sign * (math.tau + angle), compensate=compensate)[2]
+                self.assertAlmostEqual(-180 * next(osc.messages(packet))[1], sign * expected, places=5)
+
     def test_frame(self):
         values = dict(item for data in osc.pose_packets(2, 1, math.pi / 2)
                       for item in osc.messages(data))

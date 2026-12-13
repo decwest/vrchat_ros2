@@ -5,8 +5,8 @@
 | 観測 | 状態 | ROS 2に渡すもの |
 | --- | --- | --- |
 | 前方の2D距離 | diffbotで動作確認済み | `/scan`、`laser_link` |
-| VRChat内での機体の位置・姿勢 | [2方式の比較実験](pose_trial.md) | 評価用CSVに位置、向き、読み取り時刻を保存。ROS配信は未実装 |
-| RGB・深度 | 優先して検証予定 | `Image`、`CameraInfo`。深度が検証できた後に点群化を検討 |
+| VRChat内での機体の位置・姿勢 | [2方式の比較](pose_results.md)からシェーダーを採用 | [PosePublisher](pose_publisher.md)から `/vrchat/pose`、`vrchat_world` |
+| RGB・深度 | [80 × 60 pxで走行試験済み](camera_trial.md) | `Image`、`CameraInfo`。光学フレームのTFと点群化は今後の課題 |
 | 全周観測・プレイヤー検出 | 未検証 | 死角と更新性能を評価してからNav2に接続 |
 
 ## 現行の2D距離計
@@ -56,14 +56,14 @@
 
 ## RGBとRGB-D
 
-カステラちゃんでは、まず前方の1台を対象にします。プレイヤーの頭部から独立した機体視点が前提です。次の経路は[先行実装](related_work.md)を参考にした案です。
+カステラちゃんへの導入に向け、diffbotの前方1視点を[カメラ版](camera_trial.md)で試験しました。機体に同じ画角のCameraを2台重ね、姿勢マーカーと同じ画面から読み取ります。
 
 ```text
-機体に固定したCamera → RenderTexture → 色・深度を格納した映像
-  → VRChatのStream Camera → Spout → Windows側で復号 → ROS 2
+機体に固定したCamera → 色・深度のRenderTexture → ローカル画面のパネル
+  → Windows側で復号 → UDP 9010 → ROS 2
 ```
 
-[ローカルアバターのCamera](https://creators.vrchat.com/avatars/whitelisted-avatar-components/whitelisted-avatar-components/)は利用できます。[Spoutの出力元](https://docs.vrchat.com/docs/vrchat-202533)はVRChat標準カメラです。任意のRenderTextureを直接選べる保証はなく、機体視点を標準カメラに渡す部分が最初の検証課題です。
+[ローカルアバターのCamera](https://creators.vrchat.com/avatars/whitelisted-avatar-components/whitelisted-avatar-components/)で取得できます。画面の遮蔽や表示倍率の影響を減らす別経路として、[Spout](https://docs.vrchat.com/docs/vrchat-202533)は今後の候補です。VRChat標準カメラに機体の映像を渡せるかは未検証です。
 
 | 検証段階 | 判断材料 |
 | --- | --- |
@@ -71,6 +71,6 @@
 | 深度 | 既知の複数距離にある正面向きの平面で中央・周辺の誤差を測る。欠測、透明物体、輪郭、色変換による影響を記録する。 |
 | RGB-D | RGBと深度の画素位置、視野角、解像度、対応する時刻を照合する。受信フレーム率、欠落率と描画負荷も測る。 |
 
-出力案は色画像を `rgb8`、深度を [REP-118](https://github.com/ros-infrastructure/rep/blob/master/rep-0118.rst) に沿った `32FC1` とします。深度はカメラ光学軸方向の距離（m）で、無効値は `NaN` です。各画像に対応する `CameraInfo` と、右・下・前を正のx・y・zとする光学フレームを用意します。ステレオ推定値や正規化された描画深度をそのままメートル単位の深度として配信しません。
+色画像は `rgb8`、深度は [REP-118](https://github.com/ros-infrastructure/rep/blob/master/rep-0118.rst) に沿った `32FC1` です。深度はカメラ光学軸方向の距離（m）で、無効値は `NaN` です。各画像に対応する `CameraInfo` を配信し、右・下・前を正のx・y・zとする光学フレームを指定します。両画像のROS時刻は同一ですが、両カメラの描画時刻には差があり得ます。
 
 [開発計画](roadmap.md) · [プラグイン設計](plugins.md) · [README](../README.md)

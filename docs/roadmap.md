@@ -4,18 +4,20 @@
 
 ## 現在地
 
-**Phase 0まで確認済みです。** [2026-12-12の走行試験](../README.md#走行記録)はWSL 2・Docker上のROS 2 Lyrical、Windows版VRChat、Unity 2022.3.22f1、Avatars SDK 3.10.3を使いました。ローカルのテストアバターで前進と左旋回を目視し、往復時の距離変化を含む638件のスキャンを受信しました。19方向すべてで有限値を得たのは試験全体を通しての結果です。
+**Phase 0の走行を確認しました。** [2026-12-12の走行試験](../README.md#走行記録)はWSL 2・Docker上のROS 2 Lyrical、Windows版VRChat、Unity 2022.3.22f1、Avatars SDK 3.10.3を使いました。ローカルのテストアバターで前進と左旋回を目視し、往復時の距離変化を含む638件のスキャンを受信しました。19方向すべてで有限値を得たのは試験全体を通しての結果です。
 
-[CI](../.github/workflows/ros.yml)はLyrical、Jazzy、Humbleのコンテナーで[模擬OSCを使った統合試験](../tests/ros_smoke.py)を行います。Windows版VRChatと組み合わせた実験結果は別に記録します。
+**Phase 1で観測した姿勢をROS 2へ配信しました。** 2026-12-13にUnity 2022.3.22f1の作業用コピーと[SDK 3.10.7](https://creators.vrchat.com/releases/release-3-10-7/)で[2方式を比較](pose_results.md)し、[PosePublisher](pose_publisher.md)にはシェーダーを採用しました。Contactは相対移動の照合に使います。
 
-**Phase 1の[位置・姿勢の計測実験](pose_trial.md)を進めています。** 2026-12-13にUnity 2022.3.22f1の作業用コピーと[SDK 3.10.7](https://creators.vrchat.com/releases/release-3-10-7/)でシェーダーとContactを組み込んだテストアバターをビルドしました。[Unity 6への移行](https://vrc-beta-docs.netlify.app/sdk/upgrade/unity-6000/)は別のコピーで検証し、SDK変更とEditor変更の影響を切り分けます。
+**Phase 2で機体視点のRGB-Dを取得しました。** 同日、[走行中に742組の姿勢・色・深度](camera_trial.md)を受信しました。実験者が歩いた別の試験では画像だけが欠けた区間があり、連続性の改善が必要です。
+
+[CI](../.github/workflows/ros.yml)はLyrical、Jazzy、Humbleで[模擬OSCの走行](../tests/ros_smoke.py)と[姿勢・画像の受信](../tests/ros_observation.py)を検査します。Windows版VRChatの動作は別に記録します。[Unity 6への移行](https://vrc-beta-docs.netlify.app/sdk/upgrade/unity-6000/)は別のコピーで検証し、SDK変更とEditor変更の影響を切り分けます。
 
 ## 次に検証すること
 
 | 段階 | 目的 | 次の設計判断に必要な結果 |
 | --- | --- | --- |
-| 1 | 機体の位置・姿勢を測る | [ローカルでの比較結果](pose_results.md)から描画姿勢の評価にシェーダー、原点からの相対移動の照合にContactを使う。別ワールドでの欠測条件とROSへの配信方法を検討する。 |
-| 2 | 前方1台のRGB・RGB-Dを取得する | 機体視点の独立性を確認する。RGB、メートル単位の深度、両画像の位置合わせを個別に評価し、利用できる出力を決める。 |
+| 1 | 機体の位置・姿勢を測る | ワールドやアバター変更時の基準の再設定、観測の途絶検出、別ワールドでの再現性を検証する。 |
+| 2 | 前方1視点のRGB・RGB-Dを取得する | 画像の欠落原因を調べ、描画時刻の差、GPU負荷、解像度、光学フレームのTFを検証する。 |
 | 3 | 機体記述とプラグインを共通化する | 同一Xacroから各環境の設定を生成し、リンク、単位、取付姿勢を比較する。既存のdiffbot試験も通す。 |
 | 4 | カステラちゃんを導入する | メッシュとセンサーの向きを検査する。`VelocityControl` で前後・横移動・旋回・停止を再現し、オドメトリと表示を照合する。 |
 | 5 | Nav2で障害物を回避する | 既知の初期姿勢で静的な壁から試す。観測、速度指令、軌跡を記録し、Nav2が減速・停止・迂回した経緯を確認する。 |
@@ -36,7 +38,7 @@ Phase 1と2は独立に進められます。片方が成立しない場合も、
 
 ## 実験記録に残す項目
 
-比較できるように、各試験で次の情報を残します。[`drive_trial.py`](../tools/drive_trial.py) はスキャンと直近のオドメトリを、[`pose_trial.py`](../tools/pose_trial.py) は姿勢観測と欠測をCSVに保存します。
+比較できるように、各試験で次の情報を残します。[`drive_trial.py`](../tools/drive_trial.py) はスキャンと直近のオドメトリ、[`pose_trial.py`](../tools/pose_trial.py) は姿勢観測と欠測、[`shader_stream.py`](../tools/shader_stream.py) は姿勢と画像の統計をCSVに保存します。
 
 - コミット、ROS 2の配布版、Unity・SDK・VRChatのバージョン、デスクトップまたはPCVR
 - 機体、ワールド、原点と目印、アバター倍率、センサー取付姿勢、対象レイヤー

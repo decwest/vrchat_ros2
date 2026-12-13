@@ -16,19 +16,24 @@ flowchart TB
         wheels -->|車輪の角度と角速度| controller
         controller -->|/diff_drive_controller/odom| bridge["OSCブリッジ"]
         bridge -->|/scan| consumer["記録・可視化"]
+        observation["PosePublisher（任意）"] -->|姿勢・RGB-D| consumer
     end
     subgraph win["Windows版VRChat"]
         fx["FXと固定アンカー"] --> robot["diffbot"]
         robot --> laser["laser_link の VRCRaycast"]
         world["ワールドのコライダー"] --> laser
+        robot --> panel["姿勢マーカー・機体カメラ"]
     end
     bridge -->|UDP 9000 位置・姿勢| fx
     laser -->|UDP 9001 距離比| bridge
+    panel --> reader["Windows側で画面を復号"]
+    reader -->|UDP 9010| observation
 ```
 
 - **生成時**　[Unity Editor拡張](../unity/VRChatROS2/Editor/RobotInstaller.cs)が展開済みURDFから複製アバターに機体、FX、Constraint、Rayを作ります。アバターに独自の実行時スクリプトは付けません。
 - **走行時**　[コントローラー](../ros2/vrchat_ros2_examples/config/controllers.yaml)が車輪状態からオドメトリを更新します。[ブリッジ](../ros2/vrchat_ros2_bridge/vrchat_ros2_bridge/node.py)がその姿勢を送信し、受信した距離比から `LaserScan` を配信します。通信処理は車輪の制御ループの外に置きます。
-- **検証範囲**　1クライアントのBuild & Testで前進・左旋回と距離変化を確認しました。別の参加者から見た機体の位置、プレイヤーの検出、Nav2の動作は未検証です。
+- **観測時**　[PosePublisher](pose_publisher.md)はシェーダーから読んだ描画姿勢を配信します。[機体カメラ](camera_trial.md)を追加した場合はRGB、深度、内部パラメーターも配信します。走行指令とは独立に検査し、画像が欠けても姿勢だけで記録を続けられます。
+- **検証範囲**　1クライアントのBuild & Testで前進・左旋回と距離変化、描画姿勢とRGB-Dの受信を確認しました。別の参加者から見た機体の位置、プレイヤーの検出、Nav2の動作は未検証です。
 
 ## 初期の運動モデル
 

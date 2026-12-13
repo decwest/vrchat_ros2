@@ -125,6 +125,7 @@ def run(test, domain):
         launch = subprocess.Popen([
             "ros2", "launch", "vrchat_ros2_examples", "diffbot.launch.py",
             "osc_port:=19000", "listen_port:=19001",
+            "compensate_yaw:=true" if test is exercise_trial else "compensate_yaw:=false",
         ])
         try:
             test(sock, launch)

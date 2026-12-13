@@ -11,15 +11,15 @@
 | `DiffDrive` | 差動二輪の速度指令を左右の車輪へ配分する | `diff_drive_controller` を利用中。既存の運動計算を再利用する。 |
 | `VelocityControl` | 全方位台車の前後・左右・旋回速度から平面姿勢を更新する | 導入予定。車輪ジョイントがない機体にも対応する。 |
 | `OdometryPublisher` | 運動状態から `Odometry` と動的TFを配信する | diffbotではコントローラーが担当。全方位台車では配信処理を追加する。 |
-| `PosePublisher` | VRChatで観測した機体の位置・姿勢を時刻とともに配信する | [ローカルで計測・記録する試作](pose_trial.md)を評価中。ROSへの配信は未実装。 |
+| `PosePublisher` | VRChatで観測した機体の位置・姿勢を時刻とともに配信する | [シェーダーの観測を配信](pose_publisher.md)。Contactは[比較実験用](pose_trial.md)。 |
 | `JointStatePublisher` | 可動関節の状態を配信する | diffbotでは `joint_state_broadcaster` を利用中。 |
-| `Sensors` | 取付リンクと計測方式を対応付け、観測をROS 2に渡す | 19方向の距離変換を実装済み。汎用の選択機能は未実装。 |
+| `Sensors` | 取付リンクと計測方式を対応付け、観測をROS 2に渡す | 19方向の距離変換を実装済み。[機体RGB-D](camera_trial.md)は同じ画面から取得するため、実験用のPosePublisherと受信処理を共用。汎用の選択機能は未実装。 |
 
 センサーの型は [SDFormat](https://sdformat.org/spec/1.12/sensor/) を参考にします。例えば2D距離計の型は `lidar` とし、計測手段に `VRCRaycast` を選びます。`gpu_lidar` と同等の走査密度や更新周期を仮定しません。`camera`、`depth_camera`、`rgbd_camera` の検証内容は[センサー設計](sensors.md)にまとめています。
 
 ## ROS 2との境界
 
-トピック名はルート名前空間での例です。**現行**の行は [diffbotの起動構成](../ros2/vrchat_ros2_examples/launch/diffbot.launch.py) で使用できます。**案**の行は今後の設計で、配信元や型の選択を含めて検証します。
+トピック名はルート名前空間での例です。**現行**の行は [diffbotの起動構成](../ros2/vrchat_ros2_examples/launch/diffbot.launch.py) で使用できます。**実験**の行は [PosePublisher](pose_publisher.md) を追加で起動します。**案**の行は今後の設計で、配信元や型の選択を含めて検証します。
 
 | 区分 | トピック | 型 | 配信元 → 利用側 |
 | --- | --- | --- | --- |
@@ -27,6 +27,9 @@
 | 現行 | `/joint_states` | `sensor_msgs/msg/JointState` | `joint_state_broadcaster` → `robot_state_publisher` |
 | 現行 | `/diff_drive_controller/odom` | `nav_msgs/msg/Odometry` | `diff_drive_controller` → OSCブリッジ |
 | 現行 | `/scan` | `sensor_msgs/msg/LaserScan` | OSCブリッジ → 記録・可視化 |
+| 実験 | `/vrchat/pose` | `geometry_msgs/msg/PoseStamped` | `PosePublisher` → 描画姿勢の照合 |
+| 実験 | `/vrchat/camera/{color,depth}/image_raw` | `sensor_msgs/msg/Image` | 機体カメラ → RGB・深度の評価 |
+| 実験 | `/vrchat/camera/{color,depth}/camera_info` | `sensor_msgs/msg/CameraInfo` | 機体カメラ → 画素と視線の対応付け |
 | 案 | `/cmd_vel` | `geometry_msgs/msg/Twist` または `TwistStamped` | 機体ごとに片方を選択 → `VelocityControl` |
 | 案 | `/odom` | `nav_msgs/msg/Odometry` | 選択したオドメトリ配信元 → ブリッジ・Nav2 |
 | 案 | `/ground_truth/pose` | `geometry_msgs/msg/PoseStamped` | 検証済みの `PosePublisher` → 評価処理 |

@@ -1,0 +1,43 @@
+"""Run with a directory from CameraGridCheck.Run. Requires NumPy."""
+from pathlib import Path
+import sys
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from camera_grid import decode_camera
+
+
+def check(folder):
+    def sample(name):
+        rgb, depth, intact = decode_camera((folder / (name + ".bgra")).read_bytes())
+        assert rgb is not None, name
+        assert rgb.shape == (60, 80, 3) and depth.shape == (60, 80) and intact == 1, name
+        return rgb, depth
+
+    assert np.isnan(sample("wall0")[1]).all()
+    for mm in (500, 1000, 1235, 2000, 4000, 7500):
+        rgb, depth = sample("wall" + str(mm))
+        error = float(np.max(np.abs(depth * 1000 - mm)))
+        print(f"{mm} mm: max difference {error:.4f} mm")
+        assert error <= 1.001 and (rgb[:, :, 1] > 200).all()
+
+    rgb, depth = sample("sign")
+    red = (rgb[:, :, 0] > 200) & (rgb[:, :, 1] < 50)
+    assert red.any() and np.array_equal(red, depth == 1)
+    assert np.where(red)[0].mean() < 30 and np.where(red)[1].mean() < 40
+    rgb2, depth2 = sample("viewer")
+    assert np.array_equal(rgb, rgb2) and np.array_equal(depth, depth2)
+    turned, _ = sample("turn")
+    assert np.where(turned[:, :, 0] > 200)[1].mean() > np.where(red)[1].mean() + 5
+    assert abs(sample("forward")[1][30, 40] - 1.4) < 0.001
+    # A single corrupt bit invalidates its pixel. A missing panel invalidates the frame.
+    buf = bytearray((folder / "sign.bgra").read_bytes())
+    buf[4 * 160 + 1] ^= 255
+    assert np.isnan(decode_camera(buf)[1][0, 0])
+    assert decode_camera(bytes(len(buf))) == (None, None, 0.0)
+    print(f"PASS: {red.sum()} registered foreground pixels, independent camera, invalid depth")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]))

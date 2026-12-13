@@ -18,7 +18,7 @@ from vrchat_ros2_plugins.pose import CONTACT_FIELDS, Pose, contact_pose, decode_
 
 
 class GridReader:
-    """Locate the VRChat client area in physical pixels and grab only the marker."""
+    """Read the visible VRChat marker and optional camera panel in physical pixels."""
 
     def __init__(self):
         import mss
@@ -35,15 +35,26 @@ class GridReader:
             raise RuntimeError("Open desktop VRChat first")
         self.capture = mss.mss()
 
-    def read(self):
+    def grab(self, width=128, height=32):
+        """Grab the pose marker, optionally with its adjoining camera panel."""
         point = wintypes.POINT(8, 8)
         if self.user.IsIconic(self.window) or not self.user.ClientToScreen(self.window, ctypes.byref(point)):
             return "unavailable", None
-        for dx, dy in ((0, 0), (127, 0), (0, 31), (127, 31)):
+        corners = [(0, 0), (127, 0), (0, 31), (127, 31)]
+        if height > 32:
+            corners.extend((x, y) for x in (0, 80, 159, 320, width - 1)
+                           for y in (152, 212, 272, height - 1))
+        for dx, dy in corners:
             if self.user.WindowFromPoint(wintypes.POINT(point.x + dx, point.y + dy)) != self.window:
                 return "obscured", None
-        patch = self.capture.grab((point.x, point.y, point.x + 128, point.y + 32))
-        sample = decode_grid(patch.raw)
+        patch = self.capture.grab((point.x, point.y, point.x + width, point.y + height))
+        return "ok", patch.raw
+
+    def read(self):
+        state, pixels = self.grab()
+        if pixels is None:
+            return state, None
+        sample = decode_grid(pixels)
         return ("ok" if sample else "invalid"), sample
 
 
@@ -118,15 +129,6 @@ def trajectory(t, checkpoints=False):
     return None
 
 
-def compensate_yaw(angle):
-    """Invert normalized linear quaternion interpolation between 45-degree FX keys."""
-    step = math.pi / 4
-    start = math.floor(angle / step) * step
-    half = (angle - start) / 2
-    weight = math.sin(half) / (math.sin(half) + math.sin(step / 2 - half))
-    return start + weight * step
-
-
 def record(reader, writer, sock, observe, checkpoints=False, compensate=False):
     target = ("127.0.0.1", 9000)
     contacts = Contacts()
@@ -155,7 +157,7 @@ def record(reader, writer, sock, observe, checkpoints=False, compensate=False):
                 osc.receive(sock, contacts, t)
                 if contacts.changed:
                     raise RuntimeError("Avatar changed. Restart the trial with a new reference.")
-                sent_yaw = compensate_yaw(cmd.yaw) if compensate else cmd.yaw
+                sent_yaw = osc.compensate_yaw(cmd.yaw) if compensate else cmd.yaw
                 for packet in osc.pose_packets(cmd.x, cmd.y, sent_yaw):
                     sock.sendto(packet, target)
             else:

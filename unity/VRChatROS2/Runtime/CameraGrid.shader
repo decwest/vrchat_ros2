@@ -1,0 +1,70 @@
+Shader "VRChatROS2/CameraGrid"
+{
+    Properties
+    {
+        _ColorRT ("Color", 2D) = "black" {}
+        _DepthRT ("Depth", 2D) = "black" {}
+    }
+    SubShader
+    {
+        Tags { "Queue"="Overlay+899" "RenderType"="Transparent" "DisableBatching"="True" }
+        Pass
+        {
+            Cull Off ZWrite Off ZTest Always
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 4.0
+            #include "UnityCG.cginc"
+
+            float _VRChatCameraMode, _VRChatMirrorMode, _VRChatFaceMirrorMode;
+            sampler2D _ColorRT;
+            UNITY_DECLARE_DEPTH_TEXTURE(_DepthRT);
+
+            struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+
+            Varyings vert(appdata_base v)
+            {
+                Varyings o;
+                float2 pixel = float2(8, 160) + v.texcoord.xy * float2(480, 240);
+                float2 ndc = pixel / _ScreenParams.xy * float2(2, -2) + float2(-1, 1);
+                o.pos = float4(ndc.x, ndc.y * _ProjectionParams.x, 0.5, 1);
+                o.uv = v.texcoord.xy;
+                return o;
+            }
+
+            float4 frag(Varyings input) : SV_Target
+            {
+                if (_VRChatCameraMode != 0 || _VRChatMirrorMode != 0 || _VRChatFaceMirrorMode != 0)
+                    discard;
+                uint2 p = (uint2)(input.uv * float2(480, 240));
+                // Preview: 2x RGB over 2x grayscale depth. Right: 4x4 binary cell per depth.
+                bool preview = p.x < 160u;
+                uint2 sensor = preview ? uint2(p.x, p.y % 120u) / 2u : (p - uint2(160, 0)) / 4u;
+                float2 uv = (sensor + 0.5) / float2(80, 60);
+                uv.y = 1 - uv.y;
+                if (preview && p.y < 120u) return float4(tex2D(_ColorRT, uv).rgb, 1);
+
+                float raw = SAMPLE_DEPTH_TEXTURE(_DepthRT, uv);
+                #if !defined(UNITY_REVERSED_Z)
+                    raw = 1 - raw;
+                #endif
+                // Projection of the sensor camera, not the viewer's _ZBufferParams.
+                float metres = (0.05 * 8.0) / (0.05 + raw * (8.0 - 0.05));
+                uint z = raw > 0 ? (uint)round(metres * 500) : 0u;
+                if (preview)
+                {
+                    float gray = z ? saturate(1 - metres / 8.0) : 0;
+                    return float4(gray, gray, gray, 1);
+                }
+                uint check = (z ^ (z >> 4) ^ (z >> 8) ^ 10u) & 15u;
+                uint word = (z << 4) | check;
+                uint bit = (p.y % 4u) * 4u + p.x % 4u;
+                float b = (word >> (15u - bit)) & 1u;
+                return float4(b, b, b, 1);
+            }
+            ENDCG
+        }
+    }
+    Fallback Off
+}
