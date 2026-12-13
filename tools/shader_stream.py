@@ -86,6 +86,9 @@ def stream(args, reader, sock, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--list-spout", action="store_true", help="list local Spout sender names and exit")
+    parser.add_argument("--spout", metavar="NAME", help="read RGB-D from a named Spout sender instead of the desktop")
+    parser.add_argument("--invert", action="store_true", help="flip Spout input vertically")
     parser.add_argument("--camera", action="store_true", help="include the camera panel; requires NumPy")
     parser.add_argument("--publish", type=int, metavar="PORT", help="send to local ROS receiver (usually 9010)")
     parser.add_argument("--seconds", type=float, help="duration, otherwise run until interrupted")
@@ -95,8 +98,24 @@ def main():
         parser.error("--seconds must be finite and positive")
     if args.publish is not None and not 1 <= args.publish <= 65535:
         parser.error("invalid UDP port")
-    reader = GridReader()
-    with reader.capture, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+    if args.list_spout:
+        import SpoutGL
+        with SpoutGL.SpoutReceiver() as receiver:
+            print(receiver.getSenderList())
+        return
+    if args.spout is not None:
+        if not args.spout.strip():
+            parser.error("provide a specific Spout sender name")
+        from spout_reader import SpoutReader
+        args.camera = True
+        reader = SpoutReader(args.spout, args.invert)
+        capture = reader.open()
+    else:
+        if args.invert:
+            parser.error("--invert requires --spout")
+        reader = GridReader()
+        capture = reader.capture
+    with capture, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
         output = args.csv.open("x", newline="", encoding="utf-8") if args.csv else None
         try:
             stream(args, reader, udp if args.publish else None, csv.writer(output) if output else None)

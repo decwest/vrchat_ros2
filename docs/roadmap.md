@@ -12,6 +12,8 @@
 
 [CI](../.github/workflows/ros.yml)はLyrical、Jazzy、Humbleで[模擬OSCの走行](../tests/ros_smoke.py)と[姿勢・画像の受信](../tests/ros_observation.py)を検査します。Windows版VRChatの動作は別に記録します。[Unity 6への移行](https://vrc-beta-docs.netlify.app/sdk/upgrade/unity-6000/)は別のコピーで検証し、SDK変更とEditor変更の影響を切り分けます。
 
+2026-12-14に[Spout版](spout.md)を追加しました。通常視点にパネルを描かずに走行でき、ストリームカメラを閉じた後も受信を確認しました。
+
 ## 次に検証すること
 
 | 段階 | 目的 | 次の設計判断に必要な結果 |

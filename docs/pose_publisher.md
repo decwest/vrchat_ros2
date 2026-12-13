@@ -61,6 +61,8 @@ docker exec vrchat-view bash -lc 'source /ws/install/setup.bash && python3 -u to
 
 5. 読み取りをCtrl+Cで止め、`docker stop --signal SIGINT vrchat-view` でコンテナーを停止します。OSCブリッジの正常終了時に原点固定を解除します。
 
+通常の視界にパネルを表示せずに計測するには、[Spout版](spout.md)で手順1と3を置き換えます。ROS 2の起動は共通です。
+
 ### 補正の適用範囲
 
 [実測した中間角度のずれ](pose_results.md#四隅と回転補間)を補う処理は[OSC送信側](../ros2/vrchat_ros2_bridge/vrchat_ros2_bridge/osc.py)で1回だけ行います。実験用コマンドでは有効を推奨します。従来の起動コマンドや手製のFXとの互換性のため、引数省略時は `false` です。将来、生成アバターが回転キー間隔を伝えられるようになれば、対応する設定で自動的に有効にできます。実測した姿勢には逆補正をかけません。

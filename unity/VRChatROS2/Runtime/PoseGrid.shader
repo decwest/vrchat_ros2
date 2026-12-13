@@ -2,6 +2,10 @@
 // The editor enables the renderer only for the local, locked test avatar.
 Shader "VRChatROS2/PoseGrid"
 {
+    Properties
+    {
+        _Handheld ("Handheld camera only", Float) = 0
+    }
     SubShader
     {
         Tags { "Queue"="Overlay+900" "RenderType"="Transparent" "DisableBatching"="True" }
@@ -15,6 +19,7 @@ Shader "VRChatROS2/PoseGrid"
             #include "UnityCG.cginc"
 
             float _VRChatCameraMode, _VRChatMirrorMode, _VRChatFaceMirrorMode;
+            float _Handheld;
             uint _VRChatTimeNetworkMs;
 
             struct Varyings
@@ -40,7 +45,9 @@ Shader "VRChatROS2/PoseGrid"
 
             float4 frag(Varyings i) : SV_Target
             {
-                if (_VRChatCameraMode != 0 || _VRChatMirrorMode != 0 || _VRChatFaceMirrorMode != 0)
+                bool visible = _Handheld > 0.5 ? (_VRChatCameraMode == 1 || _VRChatCameraMode == 2)
+                                                : _VRChatCameraMode == 0;
+                if (!visible || _VRChatMirrorMode != 0 || _VRChatFaceMirrorMode != 0)
                     discard;
                 uint words[8];
                 words[0] = 0x56505231u;

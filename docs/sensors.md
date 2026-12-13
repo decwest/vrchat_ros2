@@ -63,7 +63,7 @@
   → Windows側で復号 → UDP 9010 → ROS 2
 ```
 
-[ローカルアバターのCamera](https://creators.vrchat.com/avatars/whitelisted-avatar-components/whitelisted-avatar-components/)で取得できます。画面の遮蔽や表示倍率の影響を減らす別経路として、[Spout](https://docs.vrchat.com/docs/vrchat-202533)は今後の候補です。VRChat標準カメラに機体の映像を渡せるかは未検証です。
+[ローカルアバターのCamera](https://creators.vrchat.com/avatars/whitelisted-avatar-components/whitelisted-avatar-components/)で取得できます。[Spout版](spout.md)では手持ちカメラにだけパネルを描き、操作画面を閉じたまま姿勢とRGB-Dを取得できます。
 
 | 検証段階 | 判断材料 |
 | --- | --- |

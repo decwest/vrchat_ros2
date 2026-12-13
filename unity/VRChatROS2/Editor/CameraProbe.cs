@@ -7,7 +7,7 @@ namespace Decwest.VRChatROS2
     // Built-in cameras with serialized targets. No runtime script or depthTextureMode hook.
     internal static class CameraProbe
     {
-        public static Transform Install(Transform mount, Mesh screen, string folder)
+        public static Transform Install(Transform mount, Mesh screen, string folder, bool spout)
         {
             var shader = Shader.Find("VRChatROS2/CameraGrid");
             if (!shader || ShaderUtil.ShaderHasError(shader))
@@ -15,6 +15,7 @@ namespace Decwest.VRChatROS2
             var rig = Urdf.Child(mount, "VRCROS_CameraRig");
             rig.gameObject.SetActive(false);
             var material = new Material(shader);
+            material.SetFloat("_Handheld", spout ? 1 : 0);
             material.SetTexture("_ColorRT", AddCamera(rig, folder, false));
             material.SetTexture("_DepthRT", AddCamera(rig, folder, true));
             AssetDatabase.CreateAsset(material, folder + "/CameraGrid.mat");

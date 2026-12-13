@@ -2,6 +2,7 @@ Shader "VRChatROS2/CameraGrid"
 {
     Properties
     {
+        _Handheld ("Handheld camera only", Float) = 0
         _ColorRT ("Color", 2D) = "black" {}
         _DepthRT ("Depth", 2D) = "black" {}
     }
@@ -18,6 +19,7 @@ Shader "VRChatROS2/CameraGrid"
             #include "UnityCG.cginc"
 
             float _VRChatCameraMode, _VRChatMirrorMode, _VRChatFaceMirrorMode;
+            float _Handheld;
             sampler2D _ColorRT;
             UNITY_DECLARE_DEPTH_TEXTURE(_DepthRT);
 
@@ -35,7 +37,9 @@ Shader "VRChatROS2/CameraGrid"
 
             float4 frag(Varyings input) : SV_Target
             {
-                if (_VRChatCameraMode != 0 || _VRChatMirrorMode != 0 || _VRChatFaceMirrorMode != 0)
+                bool visible = _Handheld > 0.5 ? (_VRChatCameraMode == 1 || _VRChatCameraMode == 2)
+                                                : _VRChatCameraMode == 0;
+                if (!visible || _VRChatMirrorMode != 0 || _VRChatFaceMirrorMode != 0)
                     discard;
                 uint2 p = (uint2)(input.uv * float2(480, 240));
                 // Preview: 2x RGB over 2x grayscale depth. Right: 4x4 binary cell per depth.

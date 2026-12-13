@@ -2,6 +2,8 @@
 
 Windows版VRChatのローカルテストで、diffbotに固定した **80 × 60 pxのRGBと深度をROS 2まで配信** できました。機体を動かすと画像と深度が変わり、機体を止めて実験者が歩いた試験では一部の画像が欠落しました。画面左上を使う実験用の方式です。専用ワールド、Gazebo、SteamVR、Spoutは使用していません。
 
+通常の視界を空ける場合は、後から追加した[Spout版の手順](spout.md)を使います。
+
 ## VRChatでの走行結果
 
 2026-12-13、Windowsデスクトップ版VRChat 2026.4.2p3（build 1956）、ホームの単独インスタンス、Unity 2022.3.22f1、Avatars SDK 3.10.7、WSL 2・Docker DesktopのROS 2 Lyricalで試験しました。アバターは作業用コピーから **Build & Test** で生成し、ヨー角補正を有効にしました。

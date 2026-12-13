@@ -11,7 +11,8 @@ namespace Decwest.VRChatROS2
 {
     internal static class PoseProbe
     {
-        public static void Install(Transform body, Transform origin, RobotFx fx, string folder, Transform cameraMount)
+        public static void Install(Transform body, Transform origin, RobotFx fx, string folder, Transform cameraMount,
+            bool spout)
         {
             var shader = Shader.Find("VRChatROS2/PoseGrid");
             if (shader == null || ShaderUtil.ShaderHasError(shader))
@@ -27,6 +28,7 @@ namespace Decwest.VRChatROS2
                 bounds = new Bounds(Vector3.zero, Vector3.one * 24)
             };
             var material = new Material(shader);
+            material.SetFloat("_Handheld", spout ? 1 : 0);
             AssetDatabase.CreateAsset(mesh, folder + "/PoseGrid.asset");
             AssetDatabase.CreateAsset(material, folder + "/PoseGrid.mat");
             grid.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -36,7 +38,7 @@ namespace Decwest.VRChatROS2
             renderer.allowOcclusionWhenDynamic = false;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            var rig = cameraMount ? CameraProbe.Install(cameraMount, mesh, folder) : null;
+            var rig = cameraMount ? CameraProbe.Install(cameraMount, mesh, folder, spout) : null;
             fx.LocalProbe(grid, rig);
 #if VRCROS_CONTACT_POSITION
             // Both points are in the robot's frame. The receivers stay at the frozen origin.

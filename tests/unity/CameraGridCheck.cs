@@ -32,6 +32,10 @@ public static class CameraGridCheck
         Directory.CreateDirectory(folder);
         EditorSceneManager.OpenScene(Argument("-cameraScene"));
         var source = Object.FindObjectsOfType<Transform>(true).Single(t => t.name == "VRCROS_CameraRig");
+        var marker = Object.Instantiate(Object.FindObjectsOfType<MeshRenderer>(true)
+            .Single(r => r.name == "VRCROS_PoseGrid").gameObject);
+        marker.layer = 10;
+        marker.GetComponent<MeshRenderer>().enabled = true;
         var rig = Object.Instantiate(source.gameObject).transform;
         source.root.gameObject.SetActive(false);
         rig.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -47,6 +51,7 @@ public static class CameraGridCheck
         var target = new RenderTexture(640, 480, 24, RenderTextureFormat.ARGB32);
         var copy = new Texture2D(640, 480, TextureFormat.RGBA32, false);
         var previous = RenderTexture.active;
+        float previousMode = Shader.GetGlobalFloat("_VRChatCameraMode");
         try
         {
             viewer.targetTexture = target;
@@ -76,6 +81,25 @@ public static class CameraGridCheck
                 File.WriteAllBytes(Path.Combine(folder, name + ".bgra"), tile);
                 Debug.Log("CAMERA sample " + name + " " + color.aspect + " " + depth.targetTexture.format);
             }
+            bool handheld = rig.Find("VRCROS_CameraGrid").GetComponent<MeshRenderer>()
+                .sharedMaterial.GetFloat("_Handheld") > .5f;
+            foreach (int mode in new[] { 0, 1, 2, 3 })
+            {
+                Shader.SetGlobalFloat("_VRChatCameraMode", mode);
+                Measure("mode" + mode);
+                bool expected = handheld ? mode == 1 || mode == 2 : mode == 0;
+                bool Visible(int x0, int y0, int width, int height)
+                {
+                    for (int y = y0; y < y0 + height; y++)
+                    for (int x = x0; x < x0 + width; x++)
+                        if (copy.GetPixel(x, 479 - y).g > .5f) return true;
+                    return false;
+                }
+                if (Visible(8, 8, 128, 32) != expected || Visible(168, 160, 320, 240) != expected)
+                    throw new Exception("Unexpected marker or camera visibility in mode " + mode);
+            }
+            Debug.Log("CAMERA visibility passed, handheld=" + handheld);
+            Shader.SetGlobalFloat("_VRChatCameraMode", handheld ? 2 : 0);
             foreach (var mm in new[] { 0, 500, 1000, 1235, 2000, 4000, 7500 })
             {
                 wall.gameObject.SetActive(mm > 0);
@@ -96,6 +120,7 @@ public static class CameraGridCheck
         }
         finally
         {
+            Shader.SetGlobalFloat("_VRChatCameraMode", previousMode);
             RenderTexture.active = previous;
             viewer.targetTexture = null;
             target.Release();

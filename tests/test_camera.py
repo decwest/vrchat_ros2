@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import shader_stream
+from spout_reader import SpoutReader
 from vrchat_ros2_plugins.observation import unpack
 from vrchat_ros2_plugins.pose import Observation, Pose
 
@@ -27,6 +28,29 @@ def panel():
             pixels[(row * 480 + 160 + x) * 4 + 1:(row + 1) * 480 * 4:16] = bytes([v]) * 80
     pixels[481 * 4:482 * 4] = bytes((30, 20, 10, 255))
     return pixels
+
+
+class SpoutTests(unittest.TestCase):
+    def test_sender_loss_resize_and_crop(self):
+        reader = SpoutReader("wanted")
+        reader.receiver = r = Mock()
+        reader.format = 1
+        r.getSenderList.return_value = ["other"]
+        self.assertEqual(reader.grab(2, 1), ("no_sender", None))
+        r.receiveImage.assert_not_called()
+        r.getSenderList.return_value = ["wanted"]
+        r.getSenderWidth.return_value = 11
+        r.getSenderHeight.return_value = 9
+        r.isUpdated.return_value = False
+        self.assertEqual(reader.grab(2, 1), ("resizing", None))
+        reader.buffer[384:392] = b"12345678"
+        self.assertEqual(reader.grab(2, 1), ("ok", b"12345678"))
+        r.receiveImage.return_value = False
+        self.assertEqual(reader.grab(2, 1), ("unavailable", None))
+        r.getSenderWidth.return_value = 9
+        r.receiveImage.return_value = True
+        self.assertEqual(reader.grab(2, 1), ("resizing", None))
+        self.assertEqual(reader.grab(2, 1), ("too_small", None))
 
 
 @unittest.skipUnless(importlib.util.find_spec("numpy"), "camera tests require NumPy")

@@ -36,6 +36,8 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 
 **位置・姿勢とRGB-Dを計測する場合**は、手順2で **Create camera test avatar from URDF** を選び、`(ROS 2 Camera)` を適用します。[カメラ用の起動手順](docs/camera_trial.md#再現手順)では、観測用UDP 9010を追加し、45°刻みの生成FXに合わせてヨー角補正を有効にします。
 
+**通常の視界に計測パネルを出したくない場合**は、手順2で **Create Spout test avatar from URDF** を選びます。[Spout版の手順と走行結果](docs/spout.md)では、VRChatのカメラを閉じたまま姿勢とRGB-Dを受信します。中央の青い輪は **Lens Visibility → Off** で小さくできます。
+
 ### ROS 2なしで10秒間の動作を試す
 
 Windows上のPython 3.9以降で、リポジトリ直下から実行します。外部Pythonパッケージは不要です。WindowsにPythonがない場合は、次節のDocker版デモを使えます。ROS 2ブリッジとの同時起動は避けてください。
