@@ -38,6 +38,8 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 
 **通常の視界に計測パネルを出したくない場合**は、手順2で **Create Spout test avatar from URDF** を選びます。[Spout版の手順と走行結果](docs/spout.md)では、VRChatのカメラを閉じたまま姿勢とRGB-Dを受信します。中央の青い輪は **Lens Visibility → Off** で小さくできます。
 
+**色付き点群をRViz2で見る場合**は、[起動例と検証結果](docs/points.md)を参照してください。通常のSpout版と、画素数が4倍の **Create Spout 160 test avatar from URDF** に対応します。
+
 ### ROS 2なしで10秒間の動作を試す
 
 Windows上のPython 3.9以降で、リポジトリ直下から実行します。外部Pythonパッケージは不要です。WindowsにPythonがない場合は、次節のDocker版デモを使えます。ROS 2ブリッジとの同時起動は避けてください。

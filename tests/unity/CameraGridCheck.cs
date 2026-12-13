@@ -48,8 +48,10 @@ public static class CameraGridCheck
         viewer.cullingMask = 1 << 10;
         viewer.clearFlags = CameraClearFlags.SolidColor;
         viewer.backgroundColor = Color.black;
-        var target = new RenderTexture(640, 480, 24, RenderTextureFormat.ARGB32);
-        var copy = new Texture2D(640, 480, TextureFormat.RGBA32, false);
+        int w = color.targetTexture.width * 6, h = color.targetTexture.height * 4;
+        int screenW = w + 160, screenH = h + 240;
+        var target = new RenderTexture(screenW, screenH, 24, RenderTextureFormat.ARGB32);
+        var copy = new Texture2D(screenW, screenH, TextureFormat.RGBA32, false);
         var previous = RenderTexture.active;
         float previousMode = Shader.GetGlobalFloat("_VRChatCameraMode");
         try
@@ -63,16 +65,16 @@ public static class CameraGridCheck
                 depth.Render();
                 viewer.Render();
                 RenderTexture.active = target;
-                copy.ReadPixels(new Rect(0, 0, 640, 480), 0, 0);
+                copy.ReadPixels(new Rect(0, 0, screenW, screenH), 0, 0);
                 copy.Apply();
                 RenderTexture.active = previous;
                 var src = copy.GetRawTextureData();
-                var tile = new byte[480 * 240 * 4];
-                for (int y = 0; y < 240; y++)
-                for (int x = 0; x < 480; x++)
+                var tile = new byte[w * h * 4];
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
                 {
-                    int offset = ((479 - 160 - y) * 640 + 8 + x) * 4;
-                    int dest = (y * 480 + x) * 4;
+                    int offset = ((screenH - 1 - 160 - y) * screenW + 8 + x) * 4;
+                    int dest = (y * w + x) * 4;
                     tile[dest] = src[offset+2];
                     tile[dest+1] = src[offset+1];
                     tile[dest+2] = src[offset];
@@ -92,10 +94,10 @@ public static class CameraGridCheck
                 {
                     for (int y = y0; y < y0 + height; y++)
                     for (int x = x0; x < x0 + width; x++)
-                        if (copy.GetPixel(x, 479 - y).g > .5f) return true;
+                        if (copy.GetPixel(x, screenH - 1 - y).g > .5f) return true;
                     return false;
                 }
-                if (Visible(8, 8, 128, 32) != expected || Visible(168, 160, 320, 240) != expected)
+                if (Visible(8, 8, 128, 32) != expected || Visible(8 + w / 3, 160, w * 2 / 3, h) != expected)
                     throw new Exception("Unexpected marker or camera visibility in mode " + mode);
             }
             Debug.Log("CAMERA visibility passed, handheld=" + handheld);

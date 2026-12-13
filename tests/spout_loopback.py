@@ -14,15 +14,17 @@ from test_pose import GPU, grid
 
 
 def send(folder, name):
-    raw = bytearray(640 * 480 * 4)
-    for top, width, data in ((8, 128, grid(GPU)), (160, 480, (folder / "sign.bgra").read_bytes())):
+    scale = 2 if (folder/'sign.bgra').stat().st_size == 960*480*4 else 1
+    w, h = 640*scale, 480*scale
+    raw = bytearray(w * h * 4)
+    for top, width, data in ((8, 128, grid(GPU)), (160, 480*scale, (folder / "sign.bgra").read_bytes())):
         for row in range(len(data) // (width * 4)):
-            offset = ((top + row) * 640 + 8) * 4
+            offset = ((top + row) * w + 8) * 4
             raw[offset:offset + width*4] = data[width*row*4:width*(row+1)*4]
     with SpoutGL.SpoutSender() as sender:
         sender.setSenderName(name)
         for _ in range(250):
-            sender.sendImage(raw, 640, 480, SpoutGL.enums.GL_BGRA_EXT, False, 0)
+            sender.sendImage(raw, w, h, SpoutGL.enums.GL_BGRA_EXT, False, 0)
             time.sleep(.04)
 
 
@@ -34,7 +36,7 @@ def check(folder):
         with SpoutReader(name).open() as reader:
             end = time.monotonic() + 8
             while time.monotonic() < end:
-                state, sample, panel = read_panel(reader)
+                state, sample, panel = read_panel(reader, 2 if len(expected) == 960*480*4 else 1)
                 if sample:
                     assert bytes(panel)[0::4] == expected[0::4]
                     assert bytes(panel)[1::4] == expected[1::4]

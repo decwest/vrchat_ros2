@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 前方の2D距離 | diffbotで動作確認済み | `/scan`、`laser_link` |
 | VRChat内での機体の位置・姿勢 | [2方式の比較](pose_results.md)からシェーダーを採用 | [PosePublisher](pose_publisher.md)から `/vrchat/pose`、`vrchat_world` |
-| RGB・深度 | [80 × 60 pxで走行試験済み](camera_trial.md) | `Image`、`CameraInfo`。光学フレームのTFと点群化は今後の課題 |
+| RGB・深度 | [80 × 60 pxで走行試験済み](camera_trial.md) | `Image`、`CameraInfo`。[光学フレームのTFと色付き点群](points.md)も利用可能 |
 | 全周観測・プレイヤー検出 | 未検証 | 死角と更新性能を評価してからNav2に接続 |
 
 ## 現行の2D距離計

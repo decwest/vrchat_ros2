@@ -7,7 +7,7 @@ namespace Decwest.VRChatROS2
     // Built-in cameras with serialized targets. No runtime script or depthTextureMode hook.
     internal static class CameraProbe
     {
-        public static Transform Install(Transform mount, Mesh screen, string folder, bool spout)
+        public static Transform Install(Transform mount, Mesh screen, string folder, bool spout, bool large)
         {
             var shader = Shader.Find("VRChatROS2/CameraGrid");
             if (!shader || ShaderUtil.ShaderHasError(shader))
@@ -16,8 +16,8 @@ namespace Decwest.VRChatROS2
             rig.gameObject.SetActive(false);
             var material = new Material(shader);
             material.SetFloat("_Handheld", spout ? 1 : 0);
-            material.SetTexture("_ColorRT", AddCamera(rig, folder, false));
-            material.SetTexture("_DepthRT", AddCamera(rig, folder, true));
+            material.SetTexture("_ColorRT", AddCamera(rig, folder, false, large));
+            material.SetTexture("_DepthRT", AddCamera(rig, folder, true, large));
             AssetDatabase.CreateAsset(material, folder + "/CameraGrid.mat");
             var display = Urdf.Child(rig, "VRCROS_CameraGrid");
             display.gameObject.AddComponent<MeshFilter>().sharedMesh = screen;
@@ -29,10 +29,10 @@ namespace Decwest.VRChatROS2
             return rig;
         }
 
-        private static RenderTexture AddCamera(Transform parent, string folder, bool depth)
+        private static RenderTexture AddCamera(Transform parent, string folder, bool depth, bool large)
         {
             string name = depth ? "Depth" : "Color";
-            var rt = new RenderTexture(80, 60, 24,
+            var rt = new RenderTexture(large ? 160 : 80, large ? 120 : 60, 24,
                 depth ? RenderTextureFormat.Depth : RenderTextureFormat.ARGB32) {
                 name = name, antiAliasing = 1, useMipMap = false, filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp

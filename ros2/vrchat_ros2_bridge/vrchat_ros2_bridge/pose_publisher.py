@@ -1,5 +1,6 @@
 """Experimental, observation-only ROS 2 endpoint for the desktop shader reader."""
 
+from array import array
 import math
 import socket
 
@@ -7,16 +8,17 @@ from geometry_msgs.msg import PoseStamped
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
 
-from vrchat_ros2_plugins.observation import HEIGHT, MAX_SIZE, WIDTH, newer, unpack
+from vrchat_ros2_plugins.observation import Assembler, HEIGHT, MAX_SIZE, RGB_BYTES, WIDTH, newer
+from vrchat_ros2_plugins.cloud import xyzrgb
 
 
-def camera_info():
+def camera_info(scale=1):
     info = CameraInfo()
-    info.width, info.height = WIDTH, HEIGHT
-    f = HEIGHT / (2 * math.tan(math.radians(30)))
-    cx, cy = (WIDTH - 1) / 2, (HEIGHT - 1) / 2
+    info.width, info.height = WIDTH * scale, HEIGHT * scale
+    f = info.height / (2 * math.tan(math.radians(30)))
+    cx, cy = (info.width - 1) / 2, (info.height - 1) / 2
     info.distortion_model = "plumb_bob"
     info.d = [0.0] * 5
     info.k = [f, 0., cx, 0., f, cy, 0., 0., 1.]
@@ -26,17 +28,33 @@ def camera_info():
     return info
 
 
+def point_cloud(info, rgb, depth):
+    msg = PointCloud2()
+    msg.header = info.header
+    msg.width, msg.height = info.width, info.height
+    msg.fields = [PointField(name=name, offset=i * 4, datatype=PointField.FLOAT32, count=1)
+                  for i, name in enumerate(("x", "y", "z", "rgb"))]
+    msg.point_step = 16
+    msg.row_step = info.width * msg.point_step
+    data, msg.is_dense = xyzrgb(rgb, depth, info.width, info.height, info.k)
+    msg.data = array('B', data)
+    return msg
+
+
 class PosePublisher(Node):
     def __init__(self):
         super().__init__("pose_publisher")
         host = self.declare_parameter("listen_host", "127.0.0.1").value
         port = self.declare_parameter("listen_port", 9010).value
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1048576)
         self.sock.bind((host, port))
         self.sock.setblocking(False)
         self.last = None
         self.pose_pub = self.create_publisher(PoseStamped, "vrchat/pose", qos_profile_sensor_data)
+        self.assembler = Assembler()
         self.info = camera_info()
+        self.cloud_pub = self.create_publisher(PointCloud2, "vrchat/camera/points", qos_profile_sensor_data)
         self.cameras = {}
         for name in ("color", "depth"):
             prefix = "vrchat/camera/" + name + "/"
@@ -53,7 +71,7 @@ class PosePublisher(Node):
                 data = self.sock.recv(MAX_SIZE + 1)
             except BlockingIOError:
                 break
-            pair = unpack(data)
+            pair = self.assembler.feed(data)
             if pair and newer(pair[0].network_ms, self.last):
                 self.last = pair[0].network_ms
                 latest = pair
@@ -69,18 +87,23 @@ class PosePublisher(Node):
         self.pose_pub.publish(pose)
         if not rgb:
             return
+        scale = 2 if len(rgb) == 4 * RGB_BYTES else 1
+        if self.info.width != WIDTH * scale:
+            self.info = camera_info(scale)
         self.info.header.stamp = pose.header.stamp
         for name, encoding, pixel_bytes, raw in (("color", "rgb8", 3, rgb), ("depth", "32FC1", 4, depth)):
             image = Image()
             image.header = self.info.header
-            image.width, image.height = WIDTH, HEIGHT
+            image.width, image.height = self.info.width, self.info.height
             image.encoding = encoding
             image.is_bigendian = 0
-            image.step = WIDTH * pixel_bytes
-            image.data = raw
+            image.step = image.width * pixel_bytes
+            image.data = array('B', raw)
             images, infos = self.cameras[name]
             infos.publish(self.info)
             images.publish(image)
+        if self.cloud_pub.get_subscription_count():
+            self.cloud_pub.publish(point_cloud(self.info, rgb, depth))
 
     def destroy_node(self):
         self.sock.close()

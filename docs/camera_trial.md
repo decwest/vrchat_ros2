@@ -79,7 +79,7 @@ docker exec vrchat-view bash -lc 'source /ws/install/setup.bash && python3 tools
 | `/vrchat/camera/depth/image_raw` | `sensor_msgs/msg/Image`、80 × 60、[REP-118](https://github.com/ros-infrastructure/rep/blob/master/rep-0118.rst)の `32FC1`、光軸方向のZ [m]、無効値はNaN |
 | `/vrchat/camera/{color,depth}/camera_info` | `sensor_msgs/msg/CameraInfo`、垂直画角60°、fx = fy ≈ 51.9615 px、cx = 39.5、cy = 29.5、歪みなし |
 
-すべてSensor Data QoSで、フレームは `vrchat_camera_optical_frame`（右・下・前が正のx・y・z）です。サンプルの取付位置は `base_link` 基準で (0.12, 0, 0.09) m、`laser_link` から見た光学フレームの回転はクォータニオン (x,y,z,w) = (−0.5, 0.5, −0.5, 0.5) です。光学フレームのTFは未配信です。時刻は[PosePublisher](pose_publisher.md)と同一のROS受信処理時刻です。
+すべてSensor Data QoSで、フレームは `vrchat_camera_optical_frame`（右・下・前が正のx・y・z）です。サンプルの取付位置は `base_link` 基準で (0.12, 0, 0.09) m、`laser_link` から見た光学フレームの回転はクォータニオン (x,y,z,w) = (−0.5, 0.5, −0.5, 0.5) です。光学フレームのTFは[RViz2用の起動例](points.md)で追加します。時刻は[PosePublisher](pose_publisher.md)と同一のROS受信処理時刻です。
 
 [シェーダー](../unity/VRChatROS2/Runtime/CameraGrid.shader)は画面の左上から (8, 160) pxの位置に480 × 240 pxのパネルを描きます。左は2倍表示の色とグレースケール深度、右は1画素につき4 × 4個の白黒ビットです。near = 0.05 m、far = 8 mを使って透視投影の深度をメートルに変換し、2 mm刻みの12 bit値と4 bitの検査値を格納します。未ヒットは0です。[復号処理](../tools/camera_grid.py)は検査に失敗した画素と未ヒットを無効化します。検査値は複数ビットの破損を見逃す場合があります。
 

@@ -9,17 +9,17 @@ import socket
 import time
 
 from pose_trial import GridReader
-from vrchat_ros2_plugins.observation import newer, pack
+from vrchat_ros2_plugins.observation import newer, pack, packets
 from vrchat_ros2_plugins.pose import decode_grid
 
 
-def read_panel(reader):
+def read_panel(reader, scale=1):
     # One display capture ties the pose and panel to the same desktop sample.
     # Do not keep the space between the marker and the camera panel.
-    state, view = reader.grab(480, 392)
+    state, view = reader.grab(480 * scale, 152 + 240 * scale)
     if view is None:
         return state, None, None
-    stride = 480 * 4
+    stride = 480 * scale * 4
     marker = b"".join(view[y * stride:y * stride + 512] for y in range(32))
     sample = decode_grid(marker)
     if sample is None:
@@ -28,6 +28,7 @@ def read_panel(reader):
 
 
 def stream(args, reader, sock, output):
+    scale = 2 if getattr(args, 'large', False) else 1
     if args.camera:
         import numpy as np
         from camera_grid import decode_camera
@@ -45,7 +46,7 @@ def stream(args, reader, sock, output):
             if args.seconds and elapsed >= args.seconds:
                 break
             if args.camera:
-                status, sample, panel = read_panel(reader)
+                status, sample, panel = read_panel(reader, scale)
             else:
                 status, sample = reader.read()
             read_ns = time.time_ns()
@@ -55,24 +56,28 @@ def stream(args, reader, sock, output):
             if sample:
                 last_tick = sample.network_ms
                 pose = (last_tick, *sample.pose, sample.height)
-                data = pack(sample)
+                batch = (pack(sample),)
                 if args.camera:
-                    rgb, depth, intact = decode_camera(panel)
+                    rgb, depth, intact = decode_camera(panel, scale)
                     if rgb is None:
                         status = "pose_only"
                         metrics = (intact, "", "", "", "")
                         previous_rgb = None
                     else:
-                        center = depth[29:31, 39:41]
+                        center = depth[30*scale-1:30*scale+1, 40*scale-1:40*scale+1]
                         change = (float(np.abs(rgb.astype(np.int16) - previous_rgb).mean())
                                   if previous_rgb is not None else "")
                         previous_rgb = rgb
                         metrics = (intact, int(np.isfinite(depth).sum()),
                                    float(np.nanmedian(center)) if np.isfinite(center).any() else "",
                                    float(rgb.mean()), change)
-                        data = pack(sample, rgb.tobytes(), depth.astype("<f4", copy=False).tobytes())
+                        batch = packets(sample, rgb.tobytes(), depth.astype("<f4", copy=False).tobytes())
                 if sock:
-                    sock.sendto(data, ("127.0.0.1", args.publish))
+                    for index, data in enumerate(batch):
+                        # Avoid bursting all four datagrams into Docker Desktop at once.
+                        if index:
+                            time.sleep(.004)
+                        sock.sendto(data, ("127.0.0.1", args.publish))
             elif status != "old_tick":
                 previous_rgb = None
             counts[status] += 1
@@ -88,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list-spout", action="store_true", help="list local Spout sender names and exit")
     parser.add_argument("--spout", metavar="NAME", help="read RGB-D from a named Spout sender instead of the desktop")
+    parser.add_argument('--large', action='store_true', help='use the Spout 160 avatar (160x120)')
     parser.add_argument("--invert", action="store_true", help="flip Spout input vertically")
     parser.add_argument("--camera", action="store_true", help="include the camera panel; requires NumPy")
     parser.add_argument("--publish", type=int, metavar="PORT", help="send to local ROS receiver (usually 9010)")
@@ -111,8 +117,8 @@ def main():
         reader = SpoutReader(args.spout, args.invert)
         capture = reader.open()
     else:
-        if args.invert:
-            parser.error("--invert requires --spout")
+        if args.invert or args.large:
+            parser.error("--invert and --large require --spout")
         reader = GridReader()
         capture = reader.capture
     with capture, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:

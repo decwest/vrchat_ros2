@@ -2,6 +2,8 @@
 
 Windowsのデスクトップ版VRChatで **Spout Streamをオン、Lens VisibilityをOff** にすると、カメラの操作画面を閉じたまま機体の姿勢・RGB・深度をROS 2に送れます。従来の[画面読み取り版](camera_trial.md)と同じトピック・画素形式・解像度（80 × 60）を使います。
 
+160 × 120版は別メニューと読み取り引数を使います。[点群と高解像度版の手順](points.md)も参照してください。
+
 ## 試す手順
 
 1. [アバター作成手順](../README.md#1-windowsでテスト用アバターを作る)の手順2で **Tools → VRChat ROS 2 → Create Spout test avatar from URDF** を選びます。元のアバターから作り、Build & Testで生成した `(ROS 2 Spout)` に着替えます。OSCを有効にします。

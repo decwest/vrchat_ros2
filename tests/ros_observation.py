@@ -7,7 +7,7 @@ import time
 from geometry_msgs.msg import PoseStamped
 import rclpy
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import CameraInfo, Image, PointCloud2
 
 from vrchat_ros2_bridge.pose_publisher import PosePublisher
 from vrchat_ros2_plugins.observation import HEIGHT, WIDTH, pack
@@ -25,6 +25,9 @@ def run():
             records[key] = []
             node.create_subscription(cls, "vrchat/camera/" + key, records[key].append, qos_profile_sensor_data)
 
+    clouds = []
+    node.create_subscription(PointCloud2, "vrchat/camera/points", clouds.append, qos_profile_sensor_data)
+
     def spin_until(done):
         until = time.monotonic() + 5
         while not done():
@@ -34,7 +37,7 @@ def run():
 
     try:
         # Humble supports matching counts on publishers across all five topics.
-        publishers = [node.pose_pub, *[pub for pair in node.cameras.values() for pub in pair]]
+        publishers = [node.pose_pub, node.cloud_pub, *[pub for pair in node.cameras.values() for pub in pair]]
         spin_until(lambda: all(pub.get_subscription_count() for pub in publishers))
         sample = Observation(41, Pose(2, -1, math.pi / 2), .08)
         target = ("127.0.0.1", 19010)
@@ -49,13 +52,17 @@ def run():
             spin_until(lambda: time.monotonic() > until)
             assert len(records["pose"]) == 1 and not records["color/image_raw"]
             sock.sendto(pack(sample._replace(network_ms=42), rgb, depth), target)
-            spin_until(lambda: len(records["pose"]) == 2 and all(records.values()))
+            spin_until(lambda: len(records["pose"]) == 2 and all(records.values()) and clouds)
             # A rejected camera panel must not repeat the previous image pair.
             sock.sendto(pack(sample._replace(network_ms=43)), target)
             spin_until(lambda: len(records["pose"]) == 3)
             until = time.monotonic() + .15
             spin_until(lambda: time.monotonic() > until)
         pose = records["pose"][1]
+        assert len(clouds) == 1 and clouds[0].header.stamp == pose.header.stamp
+        assert clouds[0].is_dense and clouds[0].point_step == 16
+        x, y, z, rgb_word = struct.unpack_from("<fffI", clouds[0].data)
+        assert x < 0 and y < 0 and z == 2.25 and rgb_word == 0x7b0c4d
         assert pose.header.frame_id == "vrchat_world"
         assert (pose.pose.position.x, pose.pose.position.y, pose.pose.position.z) == (2, -1, .08)
         assert abs(pose.pose.orientation.z - math.sqrt(.5)) < 1e-6

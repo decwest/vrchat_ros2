@@ -27,6 +27,21 @@ class ObservationTests(unittest.TestCase):
                         pack(self.sample._replace(pose=Pose(0, 0, 4)))):
             self.assertIsNone(unpack(payload))
 
+    def test_large_frames(self):
+        from vrchat_ros2_plugins.observation import Assembler, packets
+        a = Assembler()
+        rgb = bytes(range(256)) * 225
+        depth = bytes(range(256)) * 300
+        chunks = packets(self.sample, rgb, depth)
+        for i in (1, 1, 3, 0):
+            self.assertIsNone(a.feed(chunks[i]))
+        self.assertIsNone(a.feed(chunks[2][:-1]))
+        self.assertEqual(a.feed(chunks[2]), (self.sample, rgb, depth))
+        b = packets(self.sample._replace(network_ms=43), rgb, depth)
+        for msg in (chunks[0], b[1], b[2], chunks[0], b[3]):
+            self.assertIsNone(a.feed(msg))
+        self.assertEqual(a.feed(b[0])[0].network_ms, 43)
+
     def test_ticks(self):
         self.assertTrue(newer(0, None))
         self.assertTrue(newer(42, 41))

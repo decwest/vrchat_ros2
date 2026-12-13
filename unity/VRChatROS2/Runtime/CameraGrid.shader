@@ -21,6 +21,7 @@ Shader "VRChatROS2/CameraGrid"
             float _VRChatCameraMode, _VRChatMirrorMode, _VRChatFaceMirrorMode;
             float _Handheld;
             sampler2D _ColorRT;
+            float4 _ColorRT_TexelSize;
             UNITY_DECLARE_DEPTH_TEXTURE(_DepthRT);
 
             struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -28,7 +29,7 @@ Shader "VRChatROS2/CameraGrid"
             Varyings vert(appdata_base v)
             {
                 Varyings o;
-                float2 pixel = float2(8, 160) + v.texcoord.xy * float2(480, 240);
+                float2 pixel = float2(8, 160) + v.texcoord.xy * (_ColorRT_TexelSize.zw * float2(6, 4));
                 float2 ndc = pixel / _ScreenParams.xy * float2(2, -2) + float2(-1, 1);
                 o.pos = float4(ndc.x, ndc.y * _ProjectionParams.x, 0.5, 1);
                 o.uv = v.texcoord.xy;
@@ -41,13 +42,14 @@ Shader "VRChatROS2/CameraGrid"
                                                 : _VRChatCameraMode == 0;
                 if (!visible || _VRChatMirrorMode != 0 || _VRChatFaceMirrorMode != 0)
                     discard;
-                uint2 p = (uint2)(input.uv * float2(480, 240));
+                uint2 p = (uint2)(input.uv * (_ColorRT_TexelSize.zw * float2(6, 4)));
                 // Preview: 2x RGB over 2x grayscale depth. Right: 4x4 binary cell per depth.
-                bool preview = p.x < 160u;
-                uint2 sensor = preview ? uint2(p.x, p.y % 120u) / 2u : (p - uint2(160, 0)) / 4u;
-                float2 uv = (sensor + 0.5) / float2(80, 60);
+                uint2 size = (uint2)_ColorRT_TexelSize.zw;
+                bool preview = p.x < size.x * 2u;
+                uint2 sensor = preview ? uint2(p.x, p.y % (size.y * 2u)) / 2u : (p - uint2(size.x * 2u, 0)) / 4u;
+                float2 uv = (sensor + 0.5) / float2(size);
                 uv.y = 1 - uv.y;
-                if (preview && p.y < 120u) return float4(tex2D(_ColorRT, uv).rgb, 1);
+                if (preview && p.y < size.y * 2u) return float4(tex2D(_ColorRT, uv).rgb, 1);
 
                 float raw = SAMPLE_DEPTH_TEXTURE(_DepthRT, uv);
                 #if !defined(UNITY_REVERSED_Z)

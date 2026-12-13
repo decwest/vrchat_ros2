@@ -32,3 +32,40 @@ def unpack(data):
 def newer(tick, last):
     """VRChat network time wraps at 32 bits. One running session per receiver."""
     return last is None or 0 < ((tick - last) & 0xffffffff) < 0x80000000
+
+
+def packets(sample, rgb, depth):
+    """Four independent row bands for a 160x120 image, one packet at 80x60."""
+    if len(rgb) != 4 * RGB_BYTES or len(depth) != 4 * DEPTH_BYTES:
+        return (pack(sample, rgb, depth),)
+    return tuple(b"VRH" + bytes([i]) + pack(
+        sample, rgb[i*RGB_BYTES:(i+1)*RGB_BYTES],
+        depth[i*DEPTH_BYTES:(i+1)*DEPTH_BYTES])[4:] for i in range(4))
+
+
+class Assembler:
+    """Keep only the newest partial frame, bounded to four packets."""
+    def __init__(self):
+        self.sample = None
+        self.parts = {}
+
+    def feed(self, data):
+        if data[:3] != b"VRH":
+            return unpack(data)
+        if len(data) != MAX_SIZE or data[3] >= 4:
+            return None
+        band = unpack(b"VRO1" + data[4:])
+        if not band:
+            return None
+        sample, rgb, depth = band
+        if self.sample is None or newer(sample.network_ms, self.sample.network_ms):
+            self.sample = sample
+            self.parts.clear()
+        if sample != self.sample:
+            return None
+        self.parts[data[3]] = (rgb, depth)
+        if len(self.parts) < 4:
+            return None
+        pair = tuple(b"".join(self.parts[i][k] for i in range(4)) for k in (0, 1))
+        self.parts.clear()
+        return sample, *pair

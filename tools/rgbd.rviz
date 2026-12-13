@@ -1,0 +1,51 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 21; 27; 36
+    Fixed Frame: laser_link
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Floor
+      Enabled: true
+      Cell Size: 0.5
+      Color: 99; 119; 139
+      Plane: XY
+      Plane Cell Count: 24
+      Offset:
+        X: 0
+        Y: 0
+        Z: -0.17
+      Value: true
+    - Class: rviz_default_plugins/PointCloud2
+      Name: VRChat RGB-D
+      Enabled: true
+      Topic:
+        Value: /vrchat/camera/points
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 2
+      Color Transformer: RGB8
+      Position Transformer: XYZ
+      Style: Points
+      Size (Pixels): 4
+      Decay Time: 0
+      Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 4.5
+      Focal Point:
+        X: 1.4
+        Y: 0
+        Z: 0.3
+      Pitch: 0.38
+      Yaw: 2.65
+      Target Frame: laser_link
+Window Geometry:
+  Width: 1200
+  Height: 820
