@@ -10,26 +10,31 @@ namespace Decwest.VRChatROS2
     public static class RobotInstaller
     {
         [MenuItem("Tools/VRChat ROS 2/Create test avatar from URDF")]
-        private static void Install()
+        private static void Install() => Install(false);
+
+        [MenuItem("Tools/VRChat ROS 2/Create pose test avatar from URDF")]
+        private static void InstallPoseTest() => Install(true);
+
+        private static void Install(bool measurePose)
         {
             var original = Selection.activeGameObject?.GetComponent<VRCAvatarDescriptor>();
             if (!original || !original.gameObject.scene.IsValid())
                 throw new InvalidOperationException("Select an avatar root in the scene.");
             string path = EditorUtility.OpenFilePanel("Expanded diffbot URDF", "", "urdf");
             if (path.Length == 0) return;
-            var clone = Build(original, path);
+            var clone = Build(original, path, measurePose);
             Selection.activeGameObject = clone.gameObject;
             Debug.Log("Test copy created. Disable the original before Build & Test. Do not upload this copy.", clone);
         }
 
-        public static VRCAvatarDescriptor Build(VRCAvatarDescriptor original, string file)
+        public static VRCAvatarDescriptor Build(VRCAvatarDescriptor original, string file, bool measurePose = false)
         {
             if (original.transform.Find("VRCROS_Anchor"))
                 throw new InvalidOperationException("Use an avatar without an existing robot.");
             if (original.GetComponentsInChildren<VRCRaycast>(true).Length + 19 > 80)
                 throw new InvalidOperationException("Not enough room for 19 raycasts.");
             var clone = UnityEngine.Object.Instantiate(original, original.transform.parent);
-            clone.name = original.name + " (ROS 2 Test)";
+            clone.name = original.name + (measurePose ? " (ROS 2 Pose)" : " (ROS 2 Test)");
             string folder = "Assets/VRChatROS2_" + Guid.NewGuid().ToString("N").Substring(0, 10);
             bool created = false;
             try
@@ -78,6 +83,8 @@ namespace Decwest.VRChatROS2
                     ray.Parameter = prefix;
                     fx.Parameter(prefix + "_Ratio", false);
                 }
+                if (measurePose)
+                    PoseProbe.Install(yaw.Find("base_link"), origin, fx, folder);
                 fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");
                 return clone;

@@ -2,5 +2,12 @@
   "name": "Decwest.VRChatROS2.Editor",
   "includePlatforms": [
     "Editor"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.vrchat.base",
+      "expression": "3.10.6",
+      "define": "VRCROS_CONTACT_POSITION"
+    }
   ]
 }

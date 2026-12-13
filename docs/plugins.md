@@ -11,7 +11,7 @@
 | `DiffDrive` | 差動二輪の速度指令を左右の車輪へ配分する | `diff_drive_controller` を利用中。既存の運動計算を再利用する。 |
 | `VelocityControl` | 全方位台車の前後・左右・旋回速度から平面姿勢を更新する | 導入予定。車輪ジョイントがない機体にも対応する。 |
 | `OdometryPublisher` | 運動状態から `Odometry` と動的TFを配信する | diffbotではコントローラーが担当。全方位台車では配信処理を追加する。 |
-| `PosePublisher` | VRChatで観測した機体の位置・姿勢を時刻とともに配信する | 計測方式を検証予定。 |
+| `PosePublisher` | VRChatで観測した機体の位置・姿勢を時刻とともに配信する | [ローカルで計測・記録する試作](pose_trial.md)を評価中。ROSへの配信は未実装。 |
 | `JointStatePublisher` | 可動関節の状態を配信する | diffbotでは `joint_state_broadcaster` を利用中。 |
 | `Sensors` | 取付リンクと計測方式を対応付け、観測をROS 2に渡す | 19方向の距離変換を実装済み。汎用の選択機能は未実装。 |
 

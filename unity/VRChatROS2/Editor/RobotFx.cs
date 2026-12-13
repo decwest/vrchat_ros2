@@ -125,6 +125,37 @@ namespace Decwest.VRChatROS2
             EditorUtility.SetDirty(tree);
         }
 
+        internal void LocalProbe(Transform grid)
+        {
+            if (!fx.parameters.Any(p => p.name == "IsLocal"))
+                fx.AddParameter("IsLocal", AnimatorControllerParameterType.Bool);
+            var machine = Layer("VRCROS_PoseGrid");
+            var path = AnimationUtility.CalculateTransformPath(grid, root);
+            var off = machine.AddState("GridOff");
+            var on = machine.AddState("GridOn");
+            machine.defaultState = off;
+            foreach (var state in new[] { off, on })
+            {
+                var clip = new AnimationClip { name = state.name };
+                Curve(clip, path, typeof(MeshRenderer), "m_Enabled", state == on ? 1 : 0);
+                AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
+                state.motion = clip;
+                state.writeDefaultValues = false;
+            }
+            var show = off.AddTransition(on);
+            show.hasExitTime = false;
+            show.duration = 0;
+            foreach (var parameter in new[] { "IsLocal", "VRCROS_Lock" })
+            {
+                show.AddCondition(AnimatorConditionMode.If, 0, parameter);
+                var hide = on.AddTransition(off);
+                hide.hasExitTime = false;
+                hide.duration = 0;
+                hide.AddCondition(AnimatorConditionMode.IfNot, 0, parameter);
+            }
+            EditorUtility.SetDirty(fx);
+        }
+
         internal void Anchor(Transform anchor)
         {
             const string name = "VRCROS_Lock";

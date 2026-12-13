@@ -8,13 +8,13 @@
 
 [CI](../.github/workflows/ros.yml)はLyrical、Jazzy、Humbleのコンテナーで[模擬OSCを使った統合試験](../tests/ros_smoke.py)を行います。Windows版VRChatと組み合わせた実験結果は別に記録します。
 
-Contactの検証は、まずUnity 2022.3.22f1の実験用コピーで[VCCからSDKを更新](https://vcc.docs.vrchat.com/vpm/)して行う計画です。2026-12-13時点の候補は[SDK 3.10.7](https://creators.vrchat.com/releases/release-3-10-7/)です。[Unity 6への移行](https://vrc-beta-docs.netlify.app/sdk/upgrade/unity-6000/)は別のコピーで検証し、SDK変更とEditor変更の影響を切り分けます。
+**Phase 1の[位置・姿勢の計測実験](pose_trial.md)を進めています。** 2026-12-13にUnity 2022.3.22f1の作業用コピーと[SDK 3.10.7](https://creators.vrchat.com/releases/release-3-10-7/)でシェーダーとContactを組み込んだテストアバターをビルドしました。[Unity 6への移行](https://vrc-beta-docs.netlify.app/sdk/upgrade/unity-6000/)は別のコピーで検証し、SDK変更とEditor変更の影響を切り分けます。
 
 ## 次に検証すること
 
 | 段階 | 目的 | 次の設計判断に必要な結果 |
 | --- | --- | --- |
-| 1 | 機体の位置・姿勢を測る | シェーダーとContactの候補について、基準フレーム、精度、有効範囲、欠測を記録し、姿勢を評価用に使えるかを決める。 |
+| 1 | 機体の位置・姿勢を測る | [ローカルでの比較結果](pose_results.md)から描画姿勢の評価にシェーダー、原点からの相対移動の照合にContactを使う。別ワールドでの欠測条件とROSへの配信方法を検討する。 |
 | 2 | 前方1台のRGB・RGB-Dを取得する | 機体視点の独立性を確認する。RGB、メートル単位の深度、両画像の位置合わせを個別に評価し、利用できる出力を決める。 |
 | 3 | 機体記述とプラグインを共通化する | 同一Xacroから各環境の設定を生成し、リンク、単位、取付姿勢を比較する。既存のdiffbot試験も通す。 |
 | 4 | カステラちゃんを導入する | メッシュとセンサーの向きを検査する。`VelocityControl` で前後・横移動・旋回・停止を再現し、オドメトリと表示を照合する。 |
@@ -36,7 +36,7 @@ Phase 1と2は独立に進められます。片方が成立しない場合も、
 
 ## 実験記録に残す項目
 
-比較できるように、各試験で次の情報を残します。既存の [`drive_trial.py`](../tools/drive_trial.py) はスキャンと直近のオドメトリをCSVに保存します。新しい計測経路の記録機能は未実装です。
+比較できるように、各試験で次の情報を残します。[`drive_trial.py`](../tools/drive_trial.py) はスキャンと直近のオドメトリを、[`pose_trial.py`](../tools/pose_trial.py) は姿勢観測と欠測をCSVに保存します。
 
 - コミット、ROS 2の配布版、Unity・SDK・VRChatのバージョン、デスクトップまたはPCVR
 - 機体、ワールド、原点と目印、アバター倍率、センサー取付姿勢、対象レイヤー
