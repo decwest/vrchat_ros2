@@ -44,10 +44,7 @@ namespace Decwest.VRChatROS2
             try
             {
                 var links = Urdf.BuildTree(robot, top.transform, root);
-                var assets = new MeshPreview(new FileInfo(file).Directory.Parent.FullName, folder);
-                foreach (var link in robot.Elements("link"))
-                    foreach (var visual in link.Elements("visual"))
-                        assets.Add(links[(string)link.Attribute("name")], visual, robot);
+                AddVisuals(file, folder, robot, links);
                 Undo.RegisterCreatedObjectUndo(top, "Preview mesh URDF");
                 return top;
             }
@@ -57,6 +54,15 @@ namespace Decwest.VRChatROS2
                 AssetDatabase.DeleteAsset(folder);
                 throw;
             }
+        }
+
+        internal static void AddVisuals(string file, string folder, XElement robot,
+            Dictionary<string, Transform> links)
+        {
+            var assets = new MeshPreview(new FileInfo(file).Directory.Parent.FullName, folder);
+            foreach (var link in robot.Elements("link"))
+                foreach (var visual in link.Elements("visual"))
+                    assets.Add(links[(string)link.Attribute("name")], visual, robot);
         }
 
         string Resolve(string uri)

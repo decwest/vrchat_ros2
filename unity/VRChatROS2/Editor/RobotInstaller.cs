@@ -27,22 +27,26 @@ namespace Decwest.VRChatROS2
         [MenuItem("Tools/VRChat ROS 2/Create configured Spout avatar from URDF")]
         private static void InstallConfigured() => Install(true, true, true, configured: true);
 
+        [MenuItem("Tools/VRChat ROS 2/Create Castella test avatar from URDF")]
+        private static void InstallCastella() => Install(true, castella: true);
+
         private static void Install(bool measurePose, bool camera = false, bool spout = false,
-            bool large = false, bool configured = false)
+            bool large = false, bool configured = false, bool castella = false)
         {
             var original = Selection.activeGameObject?.GetComponent<VRCAvatarDescriptor>();
             if (!original || !original.gameObject.scene.IsValid())
                 throw new InvalidOperationException("Select an avatar root in the scene.");
-            string path = EditorUtility.OpenFilePanel("Expanded diffbot URDF", "", "urdf");
+            string path = EditorUtility.OpenFilePanel("Expanded robot URDF", "", "urdf");
             if (path.Length == 0) return;
-            var clone = Build(original, path, measurePose, camera, spout, large, configured);
+            var clone = Build(original, path, measurePose, camera, spout, large, configured, castella);
             Selection.activeGameObject = clone.gameObject;
             Debug.Log("Test copy created. Disable the original before Build & Test. Do not upload this copy.", clone);
         }
 
         public static VRCAvatarDescriptor Build(VRCAvatarDescriptor original, string file, bool measurePose = false,
-            bool camera = false, bool spout = false, bool large = false, bool configured = false)
+            bool camera = false, bool spout = false, bool large = false, bool configured = false, bool castella = false)
         {
+            configured |= castella;
             spout |= large || configured;
             camera |= spout;
             if (original.transform.Find("VRCROS_Anchor"))
@@ -50,7 +54,7 @@ namespace Decwest.VRChatROS2
             if (original.GetComponentsInChildren<VRCRaycast>(true).Length + 19 > 80)
                 throw new InvalidOperationException("Not enough room for 19 raycasts.");
             var clone = UnityEngine.Object.Instantiate(original, original.transform.parent);
-            clone.name = original.name + (configured ? " (ROS 2 Configured)" : large ? " (ROS 2 Spout 160)" : spout ? " (ROS 2 Spout)" : camera ? " (ROS 2 Camera)" :
+            clone.name = original.name + (castella ? " (ROS 2 Castella)" : configured ? " (ROS 2 Configured)" : large ? " (ROS 2 Spout 160)" : spout ? " (ROS 2 Spout)" : camera ? " (ROS 2 Camera)" :
                 measurePose ? " (ROS 2 Pose)" : " (ROS 2 Test)");
             string folder = "Assets/VRChatROS2_" + Guid.NewGuid().ToString("N").Substring(0, 10);
             bool created = false;
@@ -75,12 +79,27 @@ namespace Decwest.VRChatROS2
                 var x = Urdf.Child(origin, "X");
                 var z = Urdf.Child(x, "Z");
                 var yaw = Urdf.Child(z, "Yaw");
-                Transform laser = Urdf.Import(file, yaw, camera, configured, large, out var spec);
 
                 if (AssetDatabase.IsValidFolder(folder) ||
                     string.IsNullOrEmpty(AssetDatabase.CreateFolder("Assets", folder.Substring(7))))
                     throw new InvalidOperationException("Cannot create a new asset folder.");
                 created = true;
+                Transform laser, body;
+                Urdf.CameraSpec spec;
+                if (castella)
+                {
+                    var robot = Urdf.Read(file);
+                    var links = Urdf.BuildTree(robot, yaw, "base_footprint");
+                    spec = Urdf.ReadCamera(robot, links, true, false);
+                    laser = links["laser_link"];
+                    body = links["base_footprint"];
+                    MeshPreview.AddVisuals(file, folder, robot, links);
+                }
+                else
+                {
+                    laser = Urdf.Import(file, yaw, camera, configured, large, out spec);
+                    body = yaw.Find("base_link");
+                }
                 var fx = new RobotFx(clone, folder);
                 fx.Axis(x, "X");
                 fx.Axis(z, "Z");
@@ -101,7 +120,7 @@ namespace Decwest.VRChatROS2
                     fx.Parameter(prefix + "_Ratio", false);
                 }
                 if (measurePose || camera)
-                    PoseProbe.Install(yaw.Find("base_link"), origin, fx, folder, spec, spout);
+                    PoseProbe.Install(body, origin, fx, folder, spec, spout);
                 fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");
                 return clone;

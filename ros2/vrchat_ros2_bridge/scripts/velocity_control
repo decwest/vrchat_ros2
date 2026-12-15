@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+from vrchat_ros2_bridge.velocity_control import main
+
+if __name__ == '__main__':
+    main()

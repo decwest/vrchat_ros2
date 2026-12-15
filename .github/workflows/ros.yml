@@ -19,4 +19,4 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --build-arg DISTRO=${{ matrix.distro }} -t vrchat-ros2 .
-      - run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py && python3 tests/ros_model.py'
+      - run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py && python3 tests/ros_model.py && python3 tests/ros_omni.py'

@@ -18,7 +18,7 @@
 [プレビュー処理](../unity/VRChatROS2/Editor/MeshPreview.cs)はリンクの親子関係と各visualのxyz・rpyを反映します。STLはscaleを適用し、ROSの前・左・上をUnityの前・左・上に変換して三角形の頂点順を反転します。ルートの `base_footprint` から `base_link` までの高さは0.243 mです。
 
 - 外装は `body_panels`、天板・スカート・LiDARカバーは共有材質 `top_board`、筐体フレームは `anodized_aluminum` です。顔は [face.dae](https://github.com/Takahashi-Lab-Keio/ytlab_castella/blob/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules/urdf/meshes/face.dae) のUVとURDF指定の `castella_neutral.png` を使います。
-- Unity 2022.3.22f1の[描画試験](../tests/unity/MeshPreviewCheck.cs)で13個のvisual、743,098三角形、外形約0.82 × 0.50 × 0.84 m（前後・左右・高さ）を確認しました。アバターへの組み込み、走行、アップロードは行っていません。軽量化が次の課題です。
+- Unity 2022.3.22f1の[描画試験](../tests/unity/MeshPreviewCheck.cs)で13個のvisual、743,098三角形、外形約0.82 × 0.50 × 0.84 m（前後・左右・高さ）を確認しました。この原寸プレビューから[軽量版の作成とローカル走行](castella.md)に進みました。
 - 現在の対象は同一パッケージ内のバイナリSTL、単一の固定パネルを表すZ_UP・メートル単位のDAE、不透明RGBAとPNGです。全visualに名前付き材質が必要です。複数ノードのDAE、関節アニメーション、衝突形状の再現は対象外です。
 
 ## 同じカメラ設定でdiffbotを動かす

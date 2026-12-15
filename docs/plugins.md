@@ -9,8 +9,8 @@
 | 設計名 | 担当 | 現在の状態 |
 | --- | --- | --- |
 | `DiffDrive` | 差動二輪の速度指令を左右の車輪へ配分する | `diff_drive_controller` を利用中。既存の運動計算を再利用する。 |
-| `VelocityControl` | 全方位台車の前後・左右・旋回速度から平面姿勢を更新する | 導入予定。車輪ジョイントがない機体にも対応する。 |
-| `OdometryPublisher` | 運動状態から `Odometry` と動的TFを配信する | diffbotではコントローラーが担当。全方位台車では配信処理を追加する。 |
+| `VelocityControl` | 全方位台車の前後・左右・旋回速度から平面姿勢を更新する | [カステラちゃん](castella.md)で使用。車輪ジョイント不要。 |
+| `OdometryPublisher` | 運動状態から `Odometry` と動的TFを配信する | diffbotではコントローラーが担当。全方位台車では `velocity_control` ノードが担当。 |
 | `PosePublisher` | VRChatで観測した機体の位置・姿勢を時刻とともに配信する | [シェーダーの観測を配信](pose_publisher.md)。Contactは[比較実験用](pose_trial.md)。 |
 | `JointStatePublisher` | 可動関節の状態を配信する | diffbotでは `joint_state_broadcaster` を利用中。 |
 | `Sensors` | 取付リンクと計測方式を対応付け、観測をROS 2に渡す | 19方向の距離変換を実装済み。[機体RGB-D](camera_trial.md)は同じ画面から取得するため、実験用のPosePublisherと受信処理を共用。汎用の選択機能は未実装。 |
@@ -30,8 +30,8 @@
 | 実験 | `/vrchat/pose` | `geometry_msgs/msg/PoseStamped` | `PosePublisher` → 描画姿勢の照合 |
 | 実験 | `/vrchat/camera/{color,depth}/image_raw` | `sensor_msgs/msg/Image` | 機体カメラ → RGB・深度の評価 |
 | 実験 | `/vrchat/camera/{color,depth}/camera_info` | `sensor_msgs/msg/CameraInfo` | 機体カメラ → 画素と視線の対応付け |
-| 案 | `/cmd_vel` | `geometry_msgs/msg/Twist` または `TwistStamped` | 機体ごとに片方を選択 → `VelocityControl` |
-| 案 | `/odom` | `nav_msgs/msg/Odometry` | 選択したオドメトリ配信元 → ブリッジ・Nav2 |
+| カステラ | `/cmd_vel` | `geometry_msgs/msg/TwistStamped` | 走行試験 → `VelocityControl` |
+| カステラ | `/odom` | `nav_msgs/msg/Odometry` | `velocity_control` → OSCブリッジ |
 | 案 | `/ground_truth/pose` | `geometry_msgs/msg/PoseStamped` | 検証済みの `PosePublisher` → 評価処理 |
 
 同じ機体で二つの運動モデルを同時に動かしません。オドメトリの名前が違うだけならリマップで吸収します。`Twist` と `TwistStamped` の変換には、型と時刻の扱いを決めた変換処理が必要です。同じ名前に異なる型を同時に流さない構成を選びます。

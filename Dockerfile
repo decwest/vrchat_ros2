@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-colcon-common-extensions liburdfdom-tools \
     ros-${ROS_DISTRO}-controller-manager ros-${ROS_DISTRO}-diff-drive-controller \
     ros-${ROS_DISTRO}-joint-state-broadcaster ros-${ROS_DISTRO}-robot-state-publisher \
-    ros-${ROS_DISTRO}-xacro ros-${ROS_DISTRO}-ros2controlcli \
+    ros-${ROS_DISTRO}-xacro ros-${ROS_DISTRO}-ros2controlcli ros-${ROS_DISTRO}-tf2-ros-py \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /ws
 COPY ros2 ros2
