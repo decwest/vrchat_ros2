@@ -49,6 +49,44 @@
     <origin xyz="0.12 0 0.09"/>
   </joint>
 
+  <!-- Sensor geometry and intrinsics are shared by both backends. -->
+  <xacro:arg name="camera_xyz" default="0 0 0"/>
+  <xacro:arg name="camera_rpy" default="0 0 0"/>
+  <xacro:arg name="camera_width" default="80"/>
+  <xacro:arg name="camera_hfov" default="1.3121067481206794"/>
+  <xacro:arg name="camera_near" default="0.05"/>
+  <xacro:arg name="camera_far" default="8.0"/>
+  <link name="camera_link"/>
+  <joint name="camera_mount" type="fixed">
+    <parent link="laser_link"/>
+    <child link="camera_link"/>
+    <origin xyz="$(arg camera_xyz)" rpy="$(arg camera_rpy)"/>
+  </joint>
+  <link name="vrchat_camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="vrchat_camera_optical_frame"/>
+    <origin rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+  <gazebo reference="camera_link">
+    <sensor name="front" type="rgbd_camera">
+      <always_on>true</always_on>
+      <update_rate>30</update_rate>
+      <camera>
+        <horizontal_fov>$(arg camera_hfov)</horizontal_fov>
+        <image>
+          <width>$(arg camera_width)</width>
+          <height>${int('$(arg camera_width)') * 3 // 4}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>$(arg camera_near)</near>
+          <far>$(arg camera_far)</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
   <xacro:macro name="wheel_interface" params="joint_name">
     <joint name="${joint_name}">
       <command_interface name="velocity"/>

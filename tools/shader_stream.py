@@ -93,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list-spout", action="store_true", help="list local Spout sender names and exit")
     parser.add_argument("--spout", metavar="NAME", help="read RGB-D from a named Spout sender instead of the desktop")
+    parser.add_argument("--urdf", type=Path, help="select the Spout panel size from an expanded URDF")
     parser.add_argument('--large', action='store_true', help='use the Spout 160 avatar (160x120)')
     parser.add_argument("--invert", action="store_true", help="flip Spout input vertically")
     parser.add_argument("--camera", action="store_true", help="include the camera panel; requires NumPy")
@@ -109,6 +110,11 @@ def main():
         with SpoutGL.SpoutReceiver() as receiver:
             print(receiver.getSenderList())
         return
+    if args.urdf:
+        if not args.spout or args.large:
+            parser.error("--urdf requires --spout and replaces --large")
+        from vrchat_ros2_plugins.model import camera_from_urdf
+        args.large = camera_from_urdf(args.urdf.read_bytes()).width == 160
     if args.spout is not None:
         if not args.spout.strip():
             parser.error("provide a specific Spout sender name")

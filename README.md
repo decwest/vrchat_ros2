@@ -23,6 +23,8 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 - [ロードマップ](docs/roadmap.md) — diffbotの走行実験からカステラちゃんの導入、ツクヨミでの実験まで
 - [関連事例](docs/related_work.md) — 先行実装から利用できる知見と、追加検証が必要な点
 
+[URDFによるカメラ設定とカステラちゃんのプレビュー](docs/model.md)では、取付位置・画角・解像度をUnityとROS 2で共有する手順と、色・顔テクスチャの読み込みを説明します。
+
 ## 1. Windowsでテスト用アバターを作る
 
 1. VCCでアバタープロジェクトの作業用コピーを開きます。Unity の **Window → Package Manager → ＋ → Add package from disk** から [unity/VRChatROS2/package.json](unity/VRChatROS2/package.json) を選びます。
@@ -150,14 +152,14 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 - VRChatのOSC出力は変化時に届きます。各ビームを受信後 `scan_ttl`（既定0.25秒）だけ保持し、未受信・期限切れはNaN、最大距離5 mまでヒットしなければ+Infです。更新のない間は新しいスキャンを出しません。時刻はROS側での受信処理時刻で、19本の同時測定は保証されません。
 - SDK 3.10.3の生成設定は **Hit Worlds** です。他プレイヤーを測るにはVRCRaycast 1.1以降が使えるSDKとクライアントで、各RayのVersionと **Hit Worlds And Players** を設定して検証してください。
 - アンカー固定は各クライアントで実行されます。途中入室や同期遅延で固定位置がずれる可能性があるため、参加者間での位置一致は別途測定してください。Build & Testはローカル確認用です。
-- URDFは `base_link` を根とし、`laser_link` を含む木構造に対応します。box、sphere、cylinderのvisualと各jointの初期姿勢を読み込みます。車軸の高さはサンプル用の0.08 m固定です。メッシュ、材質、車輪の回転アニメーションには未対応です。
+- 走行用アバターのURDFは `base_link` を根とし、`laser_link` を含む木構造に対応します。box、sphere、cylinderのvisualと各jointの初期姿勢を読み込みます。車軸の高さはサンプル用の0.08 m固定です。色付きのメッシュは[Unityのモデルプレビュー](docs/model.md)に対応します。走行用アバターへのメッシュ組み込みと車輪の回転アニメーションは未対応です。
 
 ## 自動テスト
 
 ```bash
 python3 -m unittest discover -s tests -v
 docker build --build-arg DISTRO=lyrical -t vrchat-ros2 .
-docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py'
+docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py && python3 tests/ros_model.py'
 ```
 
 ビルド中に両バックエンドのURDFを検査し、同梱サンプルをXacroの出力と比較します。統合テストはコンテナー内のUDP 19000/19001を使い、車輪状態、旋回時のOSC、正面2.5 mの模擬観測、指令途絶時の停止を検査します。続いて仮想機体を原点から起動し直し、走行試験のCSVで各区間の到達位置、模擬距離の往復変化、未受信方向のNaNを検査します。

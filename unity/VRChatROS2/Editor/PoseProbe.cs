@@ -11,8 +11,8 @@ namespace Decwest.VRChatROS2
 {
     internal static class PoseProbe
     {
-        public static void Install(Transform body, Transform origin, RobotFx fx, string folder, Transform cameraMount,
-            bool spout, bool large)
+        public static void Install(Transform body, Transform origin, RobotFx fx, string folder, Urdf.CameraSpec spec,
+            bool spout)
         {
             var shader = Shader.Find("VRChatROS2/PoseGrid");
             if (shader == null || ShaderUtil.ShaderHasError(shader))
@@ -38,7 +38,7 @@ namespace Decwest.VRChatROS2
             renderer.allowOcclusionWhenDynamic = false;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            var rig = cameraMount ? CameraProbe.Install(cameraMount, mesh, folder, spout, large) : null;
+            var rig = spec != null ? CameraProbe.Install(spec, mesh, folder, spout) : null;
             fx.LocalProbe(grid, rig);
 #if VRCROS_CONTACT_POSITION
             // Both points are in the robot's frame. The receivers stay at the frozen origin.

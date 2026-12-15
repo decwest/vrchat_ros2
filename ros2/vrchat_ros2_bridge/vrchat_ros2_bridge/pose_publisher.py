@@ -12,12 +12,17 @@ from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
 
 from vrchat_ros2_plugins.observation import Assembler, HEIGHT, MAX_SIZE, RGB_BYTES, WIDTH, newer
 from vrchat_ros2_plugins.cloud import xyzrgb
+from vrchat_ros2_plugins.model import camera_from_urdf
 
 
-def camera_info(scale=1):
+def camera_info(scale=1, model=None):
     info = CameraInfo()
     info.width, info.height = WIDTH * scale, HEIGHT * scale
-    f = info.height / (2 * math.tan(math.radians(30)))
+    if model:
+        info.width, info.height = model.width, model.height
+        f = model.width / (2 * math.tan(model.hfov / 2))
+    else:
+        f = info.height / (2 * math.tan(math.radians(30)))
     cx, cy = (info.width - 1) / 2, (info.height - 1) / 2
     info.distortion_model = "plumb_bob"
     info.d = [0.0] * 5
@@ -46,6 +51,8 @@ class PosePublisher(Node):
         super().__init__("pose_publisher")
         host = self.declare_parameter("listen_host", "127.0.0.1").value
         port = self.declare_parameter("listen_port", 9010).value
+        xml = self.declare_parameter("robot_description", "").value
+        self.model = camera_from_urdf(xml) if xml else None
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1048576)
         self.sock.bind((host, port))
@@ -53,7 +60,7 @@ class PosePublisher(Node):
         self.last = None
         self.pose_pub = self.create_publisher(PoseStamped, "vrchat/pose", qos_profile_sensor_data)
         self.assembler = Assembler()
-        self.info = camera_info()
+        self.info = camera_info(model=self.model)
         self.cloud_pub = self.create_publisher(PointCloud2, "vrchat/camera/points", qos_profile_sensor_data)
         self.cameras = {}
         for name in ("color", "depth"):
@@ -89,6 +96,10 @@ class PosePublisher(Node):
             return
         scale = 2 if len(rgb) == 4 * RGB_BYTES else 1
         if self.info.width != WIDTH * scale:
+            if self.model:
+                self.get_logger().warning("RGB-D resolution differs from robot_description. Skipping images.",
+                                          throttle_duration_sec=2.0)
+                return
             self.info = camera_info(scale)
         self.info.header.stamp = pose.header.stamp
         for name, encoding, pixel_bytes, raw in (("color", "rgb8", 3, rgb), ("depth", "32FC1", 4, depth)):

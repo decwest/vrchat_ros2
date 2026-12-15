@@ -19,5 +19,5 @@ COPY tools tools
 COPY tests tests
 COPY samples samples
 RUN source install/setup.bash && python3 -m unittest discover -s tests && \
-    python3 tests/compare_urdf.py samples/diffbot.urdf diffbot-vrchat.urdf
+    python3 tests/compare_urdf.py samples/diffbot.urdf diffbot-vrchat.urdf diffbot-gazebo.urdf
 CMD ["bash", "-c", "source install/setup.bash && exec ros2 launch vrchat_ros2_examples diffbot.launch.py osc_host:=host.docker.internal listen_host:=0.0.0.0"]

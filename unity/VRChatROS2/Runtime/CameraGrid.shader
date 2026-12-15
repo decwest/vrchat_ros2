@@ -3,6 +3,8 @@ Shader "VRChatROS2/CameraGrid"
     Properties
     {
         _Handheld ("Handheld camera only", Float) = 0
+        _SensorNear ("Sensor near", Float) = 0.05
+        _SensorFar ("Sensor far", Float) = 8
         _ColorRT ("Color", 2D) = "black" {}
         _DepthRT ("Depth", 2D) = "black" {}
     }
@@ -19,7 +21,7 @@ Shader "VRChatROS2/CameraGrid"
             #include "UnityCG.cginc"
 
             float _VRChatCameraMode, _VRChatMirrorMode, _VRChatFaceMirrorMode;
-            float _Handheld;
+            float _Handheld, _SensorNear, _SensorFar;
             sampler2D _ColorRT;
             float4 _ColorRT_TexelSize;
             UNITY_DECLARE_DEPTH_TEXTURE(_DepthRT);
@@ -56,11 +58,11 @@ Shader "VRChatROS2/CameraGrid"
                     raw = 1 - raw;
                 #endif
                 // Projection of the sensor camera, not the viewer's _ZBufferParams.
-                float metres = (0.05 * 8.0) / (0.05 + raw * (8.0 - 0.05));
+                float metres = (_SensorNear * _SensorFar) / (_SensorNear + raw * (_SensorFar - _SensorNear));
                 uint z = raw > 0 ? (uint)round(metres * 500) : 0u;
                 if (preview)
                 {
-                    float gray = z ? saturate(1 - metres / 8.0) : 0;
+                    float gray = z ? saturate(1 - metres / _SensorFar) : 0;
                     return float4(gray, gray, gray, 1);
                 }
                 uint check = (z ^ (z >> 4) ^ (z >> 8) ^ 10u) & 15u;

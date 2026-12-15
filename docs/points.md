@@ -4,6 +4,8 @@
 
 ## Windows・WSL 2での起動
 
+既定の光学フレームはURDFから自動配信します。画角や取付姿勢を変える場合は[共通モデルの手順](model.md)を使ってください。
+
 Docker DesktopのWSL連携とWSLgを使います。リポジトリ直下で、通常のROS 2イメージにRViz2を追加します。既存の走行コンテナーが同じポートを使用していれば先に停止します。
 
 ```bash
@@ -14,7 +16,6 @@ docker run -d --rm --name vrchat-view -e DISPLAY=:0 -e LIBGL_ALWAYS_SOFTWARE=1 \
   -p 127.0.0.1:9001:9001/udp -p 127.0.0.1:9010:9010/udp \
   vrchat-viewer bash -lc 'source /ws/install/setup.bash && exec ros2 launch vrchat_ros2_examples diffbot.launch.py osc_host:=host.docker.internal listen_host:=0.0.0.0 compensate_yaw:=true'
 docker exec -d vrchat-view bash -lc 'source /ws/install/setup.bash && exec ros2 run vrchat_ros2_bridge pose_publisher --ros-args -p listen_host:=0.0.0.0'
-docker exec -d vrchat-view bash -lc 'source /ws/install/setup.bash && exec ros2 run tf2_ros static_transform_publisher --qx -0.5 --qy 0.5 --qz -0.5 --qw 0.5 --frame-id laser_link --child-frame-id vrchat_camera_optical_frame'
 docker exec -d vrchat-view bash -lc 'source /ws/install/setup.bash && exec rviz2 -d /ws/tools/rgbd.rviz'
 ```
 
