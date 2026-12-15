@@ -11,7 +11,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
 
 from vrchat_ros2_plugins.observation import Assembler, HEIGHT, MAX_SIZE, RGB_BYTES, WIDTH, newer
-from vrchat_ros2_plugins.cloud import xyzrgb
+from vrchat_ros2_plugins.cloud import front_covered, xyzrgb
 from vrchat_ros2_plugins.model import camera_from_urdf
 
 
@@ -62,6 +62,8 @@ class PosePublisher(Node):
         self.assembler = Assembler()
         self.info = camera_info(model=self.model)
         self.cloud_pub = self.create_publisher(PointCloud2, "vrchat/camera/points", qos_profile_sensor_data)
+        self.front_pub = self.create_publisher(PointCloud2, "vrchat/camera/front_points",
+                                               qos_profile_sensor_data)
         self.cameras = {}
         for name in ("color", "depth"):
             prefix = "vrchat/camera/" + name + "/"
@@ -113,8 +115,15 @@ class PosePublisher(Node):
             images, infos = self.cameras[name]
             infos.publish(self.info)
             images.publish(image)
-        if self.cloud_pub.get_subscription_count():
-            self.cloud_pub.publish(point_cloud(self.info, rgb, depth))
+        front = (self.model and self.front_pub.get_subscription_count() and
+                 front_covered(depth, self.info.width, self.info.height, self.model.near, self.model.far))
+        regular = self.cloud_pub.get_subscription_count()
+        if regular or front:
+            cloud = point_cloud(self.info, rgb, depth)
+            if regular:
+                self.cloud_pub.publish(cloud)
+            if front:
+                self.front_pub.publish(cloud)
 
     def destroy_node(self):
         self.sock.close()

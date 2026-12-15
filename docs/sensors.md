@@ -9,6 +9,8 @@
 | RGB・深度 | [80 × 60 pxで走行試験済み](camera_trial.md) | `Image`、`CameraInfo`。[光学フレームのTFと色付き点群](points.md)も利用可能 |
 | 全周観測・プレイヤー検出 | 未検証 | 死角と更新性能を評価してからNav2に接続 |
 
+[Phase 5の前方監視](front_monitor.md)では、19方向のOSC受信をWindows側で計測し、継続して更新されるRGB-Dの点群をNav2の減速・停止判断に使います。
+
 ## 現行の2D距離計
 
 [Editorの生成処理](../unity/VRChatROS2/Editor/RobotInstaller.cs)は `laser_link` に19本のRayを取り付けます。計測対象は `Hit Worlds` のコライダーです。見えている面とコライダーの位置は異なる場合があります。

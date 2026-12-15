@@ -10,6 +10,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ros2/vrchat_ros2_p
 
 @unittest.skipUnless(importlib.util.find_spec("numpy"), "point clouds require NumPy")
 class ProjectionTests(unittest.TestCase):
+    def test_front_strip(self):
+        import numpy as np
+        from vrchat_ros2_plugins.cloud import front_covered
+        for w, h in ((80, 60), (160, 120)):
+            z = np.full((h, w), 2., dtype="<f4")
+            self.assertTrue(front_covered(z.tobytes(), w, h, .4, 8.))
+            for invalid in (np.nan, np.inf, .1, 9.):
+                z[:, w//2:w//2+w//16] = invalid
+                self.assertFalse(front_covered(z.tobytes(), w, h, .4, 8.))
+
     def test_plane_and_hole(self):
         import numpy as np
         from vrchat_ros2_plugins.cloud import xyzrgb

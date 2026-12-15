@@ -15,7 +15,8 @@ from vrchat_ros2_plugins.velocity import VelocityControl
 class Controller(Node):
     def __init__(self):
         super().__init__("velocity_control")
-        self.control = VelocityControl(time.monotonic(), EXTENT)
+        self.front = self.declare_parameter('front_only', False).value
+        self.control = VelocityControl(time.monotonic(), EXTENT, timeout=.2 if self.front else .5)
         self.pub = self.create_publisher(Odometry, 'odom', 1)
         self.tf = TransformBroadcaster(self)
         self.create_subscription(TwistStamped, 'cmd_vel', self.command, 1)
@@ -26,6 +27,8 @@ class Controller(Node):
         age = (self.get_clock().now().nanoseconds - stamp.sec*10**9 - stamp.nanosec) * 1e-9
         v, w = msg.twist.linear, msg.twist.angular
         if msg.header.frame_id not in ('', 'base_link', 'base_footprint') or v.z or w.x or w.y:
+            age = math.inf
+        if self.front and (not 0 <= v.x <= .25 or v.y or w.z):
             age = math.inf
         if not self.control.command(time.monotonic(), v.x, v.y, w.z, age):
             self.get_logger().warning("Rejected invalid or stale cmd_vel", throttle_duration_sec=1.)

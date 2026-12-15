@@ -2,6 +2,14 @@
 import numpy as np
 
 
+def front_covered(depth, width, height, near, far):
+    """Require usable depth across the centre, even if the floor is visible."""
+    z = np.frombuffer(depth, dtype="<f4").reshape(height, width)
+    strip = z[height//2-3:height//2+3, width//4:3*width//4]
+    valid = np.isfinite(strip) & (strip >= near) & (strip <= far)
+    return all(block.mean() >= .80 for block in np.array_split(valid, 8, axis=1))
+
+
 def xyzrgb(rgb, depth, width, height, k):
     """Return row-major, little-endian float32 x/y/z and packed 0x00RRGGBB."""
     z = np.frombuffer(depth, dtype="<f4").reshape(height, width)

@@ -7,7 +7,7 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 - 走行指令は `/cmd_vel`（TwistStamped）から `diff_drive_controller`、`VRChatSystem` の車輪状態、オドメトリを経てアバターに届きます。
 - センサーは `laser_link` に置いた19本のVRCRaycastから距離比を受け、`/scan`（LaserScan）として配信します。初期設定の対象はワールドの壁などです。
 - 実験用の [PosePublisher](docs/pose_publisher.md) は、VRChatが描画した機体の位置と向きを `/vrchat/pose` に配信します。[カメラ版](docs/camera_trial.md)では機体視点の80 × 60 pxのRGB、深度、`CameraInfo` も取得できます。
-- **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)はローカルの1クライアントでの結果です。参加者間の同期とNav2による回避走行は未検証です。
+- **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)はローカルの1クライアントでの結果です。[Nav2による直進時の減速・停止](docs/front_monitor.md)を確認しました。参加者間の同期と迂回走行は未検証です。
 
 [3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml?query=branch%3Aprototype%2Fdiffbot-osc) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
 
@@ -111,7 +111,7 @@ ros2 launch vrchat_ros2_examples diffbot.launch.py
 
 生成した45°刻みのFXでは、起動引数 `compensate_yaw:=true` で[回転補間のずれ](docs/pose_results.md#四隅と回転補間)を補正できます。異なるキー間隔や補間方式のFXにも従来の指令を送れるように、省略時は無効です。
 
-別の端末で同じ環境をsourceし、`ros2 topic pub -r 10 --times 20 /cmd_vel geometry_msgs/msg/TwistStamped '{header: auto, twist: {linear: {x: 0.2}}}'` を実行します。Nav2を接続する場合も入力はTwistStampedです。マップ、自己位置推定、Nav2の設定は別途必要です。
+別の端末で同じ環境をsourceし、`ros2 topic pub -r 10 --times 20 /cmd_vel geometry_msgs/msg/TwistStamped '{header: auto, twist: {linear: {x: 0.2}}}'` を実行します。Nav2を接続する場合も入力はTwistStampedです。経路計画を使う場合はマップ、自己位置推定、Nav2の設定が別途必要です。
 
 ### OSC通信の切り分け
 

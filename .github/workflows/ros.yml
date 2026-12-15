@@ -20,3 +20,8 @@ jobs:
           persist-credentials: false
       - run: docker build --build-arg DISTRO=${{ matrix.distro }} -t vrchat-ros2 .
       - run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py && python3 tests/ros_model.py && python3 tests/ros_omni.py'
+      - name: Check Nav2 front monitor on Lyrical
+        if: matrix.distro == 'lyrical'
+        run: |
+          docker build -f Dockerfile.nav2 --build-arg BASE_IMAGE=vrchat-ros2:latest -t vrchat-ros2:nav .
+          docker run --rm vrchat-ros2:nav bash -c 'source install/setup.bash && python3 tests/ros_front.py'
