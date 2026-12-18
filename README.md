@@ -15,6 +15,7 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 
 [PC版の2人でカステラちゃんの同期を検証する手順](docs/sync.md)と[観察者向けの案内](docs/sync_observer.md)を用意しました。センサーを外した専用の試験構成です。
 PC VRでヘッドセットを着けたまま操作するには、[Pilot版のExpressionsメニュー](docs/pilot.md)を使えます。
+[Hybrid版](docs/hybrid.md)では、アバターだけで動くStandaloneと外部OSC制御を同じメニューで切り替えられます。
 
 初期版は平面上の運動学モデルを使い、障害物による移動制限は行いません。GazeboやSteamVRを起動せずにデスクトップで開発できる構成を維持します。
 

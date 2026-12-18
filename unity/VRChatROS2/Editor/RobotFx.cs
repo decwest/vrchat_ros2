@@ -9,7 +9,7 @@ using VRC.SDK3.Dynamics.Constraint.Components;
 
 namespace Decwest.VRChatROS2
 {
-    internal sealed class RobotFx
+    internal sealed partial class RobotFx
     {
         private readonly AnimatorController fx;
         private readonly VRCExpressionParameters parameters;
@@ -89,12 +89,13 @@ namespace Decwest.VRChatROS2
                 AnimationCurve.Constant(0, 1, value));
         }
 
-        internal void Axis(Transform target, string axis)
+        internal void Axis(Transform target, string axis, bool hybrid = false)
         {
             string name = "VRCROS_" + axis;
             string path = AnimationUtility.CalculateTransformPath(target, root);
             Parameter(name, true);
-            var state = Layer(name).AddState(name);
+            var machine = Layer(name);
+            var state = machine.AddState(name);
             state.writeDefaultValues = false;
             var tree = new BlendTree {
                 name = name, blendType = BlendTreeType.Simple1D, blendParameter = name,
@@ -122,6 +123,19 @@ namespace Decwest.VRChatROS2
                 tree.AddChild(clip, t);
             }
             state.motion = tree;
+            if (hybrid)
+            {
+                Parameter(Builtin + axis, true);
+                var local = machine.AddState("Standalone");
+                local.writeDefaultValues = false;
+                var copy = UnityEngine.Object.Instantiate(tree);
+                copy.name = copy.blendParameter = Builtin + axis;
+                AssetDatabase.AddObjectToAsset(copy, fx);
+                local.motion = copy;
+                machine.defaultState = local;
+                Go(local, state, External);
+                Go(state, local, External, false);
+            }
             EditorUtility.SetDirty(tree);
         }
 
@@ -159,13 +173,14 @@ namespace Decwest.VRChatROS2
             EditorUtility.SetDirty(fx);
         }
 
-        internal void Anchor(Transform anchor)
+        internal void Anchor(Transform anchor, bool hybrid = false)
         {
             const string name = "VRCROS_Lock";
             Parameter(name, true, true);
             var machine = Layer(name);
             string path = AnimationUtility.CalculateTransformPath(anchor, root);
             var states = new[] { machine.AddState("Follow"), machine.AddState("Freeze") };
+            if (hybrid) Parameter(Builtin + "Lock", true, true);
             machine.defaultState = states[0];
             for (int i = 0; i < 2; ++i)
             {
@@ -174,10 +189,13 @@ namespace Decwest.VRChatROS2
                 AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
                 states[i].motion = clip;
                 states[i].writeDefaultValues = false;
-                var transition = states[i].AddTransition(states[1 - i]);
-                transition.hasExitTime = false;
-                transition.duration = 0;
-                transition.AddCondition(i == 0 ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, name);
+                var transition = Go(states[i], states[1 - i], name, i == 0);
+                if (hybrid)
+                {
+                    transition.AddCondition(AnimatorConditionMode.If, 0, External);
+                    Go(states[i], states[1 - i], Builtin + "Lock", i == 0)
+                        .AddCondition(AnimatorConditionMode.IfNot, 0, External);
+                }
             }
             EditorUtility.SetDirty(fx);
         }

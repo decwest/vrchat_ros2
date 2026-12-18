@@ -55,7 +55,8 @@ namespace Decwest.VRChatROS2
         }
 
         internal static VRCAvatarDescriptor BuildCore(VRCAvatarDescriptor original, string file, bool measurePose,
-            bool camera, bool spout, bool large, bool configured, bool castella, bool syncOnly, bool pilot)
+            bool camera, bool spout, bool large, bool configured, bool castella, bool syncOnly, bool pilot,
+            bool hybrid = false)
         {
             if (syncOnly && (measurePose || camera || spout || large || configured || castella))
                 throw new ArgumentException("Select syncOnly alone for the sensor-free Castella profile.");
@@ -117,10 +118,10 @@ namespace Decwest.VRChatROS2
                     body = yaw.Find("base_link");
                 }
                 var fx = new RobotFx(clone, folder);
-                fx.Axis(x, "X");
-                fx.Axis(z, "Z");
-                fx.Axis(yaw, "Yaw");
-                fx.Anchor(anchor);
+                fx.Axis(x, "X", hybrid);
+                fx.Axis(z, "Z", hybrid);
+                fx.Axis(yaw, "Yaw", hybrid);
+                fx.Anchor(anchor, hybrid);
                 for (int i = 0; i < rayCount; i++)
                 {
                     string prefix = "VRCROS_R" + i.ToString("D2");
@@ -139,8 +140,9 @@ namespace Decwest.VRChatROS2
                     PoseProbe.Install(body, origin, fx, folder, spec, spout);
                 if (pilot)
                 {
-                    clone.name = original.name + " (ROS 2 Pilot)";
-                    PilotMenu.Add(clone, fx, folder);
+                    clone.name = original.name + (hybrid ? " (ROS 2 Hybrid)" : " (ROS 2 Pilot)");
+                    PilotMenu.Add(clone, fx, folder, hybrid);
+                    if (hybrid) fx.HybridControls();
                 }
                 fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");
