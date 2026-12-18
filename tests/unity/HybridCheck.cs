@@ -34,11 +34,12 @@ public static class HybridCheck
         var anchor = robot.transform.Find("VRCROS_Anchor");
         var yaw = anchor.Find("Origin/X/Z/Yaw");
         string last = "";
+        int fps = 60;
         void Frames(int n)
         {
             while (n-- > 0)
             {
-                anim.Update(1f / 60);
+                anim.Update(1f / fps);
                 foreach (var pair in samples)
                 {
                     int i = pair.Key;
@@ -96,6 +97,27 @@ public static class HybridCheck
         Frames(8);
         Press("Forward");
         Check(0, 0, 0, false);
+        foreach (int rate in new[] {30, 60, 90, 120})
+        {
+            fps = rate;
+            Press("Anchor");
+            anim.SetBool("VRCROS_Key_Forward", true);
+            Frames(rate / 2);
+            anim.SetBool("VRCROS_Key_Forward", false);
+            var speeds = new float[rate / 2];
+            for (int i = 0; i < speeds.Length; i++)
+            {
+                float before = yaw.parent.localPosition.z;
+                Frames(1);
+                speeds[i] = (yaw.parent.localPosition.z - before) * rate;
+            }
+            float mean = speeds.Average();
+            float cv = Mathf.Sqrt(speeds.Average(v => (v-mean)*(v-mean))) / mean;
+            Debug.Log($"HYBRID speed fps={rate} mean={mean:F4} min={speeds.Min():F4} max={speeds.Max():F4} cv={cv:F4}");
+            if (!(mean > 0 && cv < .01f)) throw new Exception($"Uneven speed at {rate} fps");
+            Press("Follow");
+        }
+        fps = 60;
         Press("Anchor");
         anim.SetBool("VRCROS_Key_Forward", true);
         int changes = 0;
@@ -120,7 +142,17 @@ public static class HybridCheck
         Frames(105);
         Press("Right", 160);
         Check(.353553f, .853553f, -45, true);
-        for (int i = 0; i < 4; i++) Press("TurnLeft");
+        for (int i = 0; i < 3; i++) Press("TurnLeft");
+        Check(.353553f, .853553f, 180, true);
+        anim.SetBool("VRCROS_Key_TurnLeft", true);
+        for (int i = 0; i < 110; i++)
+        {
+            if (i == 60) anim.SetBool("VRCROS_Key_TurnLeft", false);
+            float before = yaw.localEulerAngles.y;
+            Frames(1);
+            float delta = Mathf.DeltaAngle(before, yaw.localEulerAngles.y);
+            if (delta > .001f || delta < -1f) throw new Exception($"Yaw seam: {delta}");
+        }
         Check(.353553f, .853553f, 135, true);
         Press("Follow");
         Press("Anchor");

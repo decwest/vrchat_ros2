@@ -28,43 +28,66 @@ namespace Decwest.VRChatROS2
             new Driver.Parameter { name = name, value = value,
                 type = add ? Driver.ChangeType.Add : Driver.ChangeType.Set };
 
-        // Cross-fade two frozen copies of each axis on the wearer. The incoming state
-        // samples the newest target while the outgoing state retains the last sample.
-        // Keep the normal synced blend tree for observers and the external OSC tree as-is.
+        // Smooth the wearer's discrete poses with two moving averages of lengths 3 and 4.
+        // Their convolution cancels steps repeated every 2, 3 or 4 rendered frames.
+        // Mix the actual motions, not scalar yaw values, to cross the +/-180 degree seam.
         void SmoothStandalone(AnimatorStateMachine machine, AnimatorState raw, AnimatorState osc,
             BlendTree source)
         {
-            AnimatorState Sample(string suffix)
+            const string zero = "VRCROS_BlendCenter";
+            if (!fx.parameters.Any(p => p.name == zero))
+                fx.AddParameter(zero, AnimatorControllerParameterType.Float);
+            string name = source.blendParameter;
+            var history = new BlendTree[6];
+            for (int i = 0; i < history.Length; i++)
             {
-                string sample = source.blendParameter + suffix;
-                fx.AddParameter(sample, AnimatorControllerParameterType.Float);
                 var tree = UnityEngine.Object.Instantiate(source);
-                tree.name = tree.blendParameter = sample;
+                tree.name = tree.blendParameter = name + "_Frame" + i;
+                fx.AddParameter(tree.blendParameter, AnimatorControllerParameterType.Float);
                 AssetDatabase.AddObjectToAsset(tree, fx);
-                var state = machine.AddState(sample);
+                history[i] = tree;
+            }
+
+            BlendTree Mix(BlendTree left, BlendTree right, float rightWeight = 1)
+            {
+                var tree = new BlendTree {
+                    name = name + "_Mix", blendType = BlendTreeType.Simple1D,
+                    blendParameter = zero, useAutomaticThresholds = false
+                };
+                AssetDatabase.AddObjectToAsset(tree, fx);
+                tree.AddChild(left, -rightWeight);
+                tree.AddChild(right, 1);
+                EditorUtility.SetDirty(tree);
+                return tree;
+            }
+            // At blend parameter zero the six weights are [1,2,3,3,2,1] / 12.
+            var output = Mix(Mix(Mix(history[0], history[5]), Mix(history[1], history[4]), 2),
+                Mix(history[2], history[3]));
+
+            AnimatorState Sample(string suffix, bool seed = false)
+            {
+                var state = machine.AddState(name + suffix);
                 state.writeDefaultValues = false;
-                state.motion = tree;
+                state.motion = output;
                 var driver = state.AddStateMachineBehaviour<VRCAvatarParameterDriver>();
                 driver.localOnly = true;
-                driver.parameters = new System.Collections.Generic.List<Driver.Parameter> {
+                // Copy oldest first so no operation reads a value overwritten this frame.
+                driver.parameters = Enumerable.Range(0, history.Length).Reverse().Select(i =>
                     new Driver.Parameter { type = Driver.ChangeType.Copy,
-                        source = source.blendParameter, name = sample }
-                };
+                        source = seed || i == 0 ? name : history[i-1].blendParameter,
+                        name = history[i].blendParameter }).ToList();
                 EditorUtility.SetDirty(driver);
                 Go(state, osc, External);
                 Go(state, raw, Lock, false);
                 return state;
             }
+            var init = Sample("_Seed", true);
             var a = Sample("_A");
             var b = Sample("_B");
-            Go(raw, a, Lock).AddCondition(Mode.If, 0, "IsLocal");
-            foreach (var t in new[] { Go(a, b, Lock), Go(b, a, Lock) })
-            {
-                t.hasFixedDuration = true;
-                t.duration = .10f;
-                t.interruptionSource = TransitionInterruptionSource.Source;
-                t.orderedInterruption = true;
-            }
+            Go(raw, init, Lock).AddCondition(Mode.If, 0, "IsLocal");
+            Go(init, a, Lock);
+            Go(a, b, Lock);
+            Go(b, a, Lock);
         }
 
         internal void HybridControls()
