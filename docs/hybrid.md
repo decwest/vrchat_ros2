@@ -20,5 +20,6 @@ PC版VRChat向けのカステラちゃんです。ここでいうStandaloneは�
 Unityの作業用コピーでルートメニューに1枠空きがあるロボット未搭載のアバターを選び、**Tools → VRChat ROS 2 → Create Castella Hybrid avatar from URDF** で[軽量URDF](castella.md)を指定します。元アバターを無効にし、別のシーンに保存してBuild & Testします。同期試験には[Sync版と同じ注意事項](sync.md)が適用されます。
 
 - StandaloneではFX AnimatorとAvatar Parameter Driverが着用者側で位置と角度を更新します。直進は1 cmずつ50回または200回、旋回は1.8°ずつ25回です。所要時間はフレームレートにも依存します。固定時の原点から各軸±5 mで停止します。旋回途中にSTOPした場合は直近の45°刻みの方向に沿って移動します。
+- 着用者のStandalone表示では位置と角度を2組のローカル変数に交互にコピーし、Animatorが0.1秒かけて補間します。STOPの後も表示が最後の目標位置に追いつくまでわずかに遅れます。OSCと観察者の表示にはこの補間を適用しません。
 - 外部制御には既存の `VRCROS_X/Z/Yaw/Lock` を使います。Standaloneの `VRCROS_Builtin_*` は別系統です。使用中の系統を示す `VRCROS_External` を含めて、ロボット用に9項目（標準設定51ビット）を同期します。ボタン入力はローカル専用です。
-- [HybridCheck.cs](../tests/unity/HybridCheck.cs) を作業用プロジェクトの Assets/Editor にコピーし、Unityで `-batchmode -quit -executeMethod HybridCheck.Run -hybridScene Assets/HybridLab.unity` を指定します。実際のAnimatorを進め、SDKのSetとAddをテスト側で模擬します。クライアントでの操作、OSC送受信、他者からの見え方は別途確認します。
+- [HybridCheck.cs](../tests/unity/HybridCheck.cs) を作業用プロジェクトの Assets/Editor にコピーし、Unityで `-batchmode -quit -executeMethod HybridCheck.Run -hybridScene Assets/HybridLab.unity` を指定します。実際のAnimatorを進め、SDKのSet、Add、Copyをテスト側で模擬します。クライアントでの操作、OSC送受信、他者からの見え方は別途確認します。

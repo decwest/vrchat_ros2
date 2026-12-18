@@ -135,6 +135,7 @@ namespace Decwest.VRChatROS2
                 machine.defaultState = local;
                 Go(local, state, External);
                 Go(state, local, External, false);
+                SmoothStandalone(machine, local, state, copy);
             }
             EditorUtility.SetDirty(tree);
         }

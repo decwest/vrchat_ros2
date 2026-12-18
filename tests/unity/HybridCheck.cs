@@ -1,4 +1,4 @@
-// Run only in a disposable Unity batch project. Simulate SDK Set/Add at state entry.
+// Run only in a disposable Unity batch project. Simulate SDK Set/Add/Copy at state entry.
 // The VRChat client remains necessary to check real driver execution and OSC output.
 using System;
 using System.Linq;
@@ -27,6 +27,10 @@ public static class HybridCheck
         var states = controller.layers[layer].stateMachine.states.Select(c => c.state)
             .ToDictionary(s => Animator.StringToHash(s.name));
         var types = controller.parameters.ToDictionary(p => p.name, p => p.type);
+        var samples = new[] { "X", "Z", "Yaw" }.Select(axis => anim.GetLayerIndex("VRCROS_" + axis))
+            .ToDictionary(i => i, i => controller.layers[i].stateMachine.states.Select(c => c.state)
+                .ToDictionary(s => Animator.StringToHash(s.name)));
+        var previous = samples.Keys.ToDictionary(i => i, i => 0);
         var anchor = robot.transform.Find("VRCROS_Anchor");
         var yaw = anchor.Find("Origin/X/Z/Yaw");
         string last = "";
@@ -35,6 +39,21 @@ public static class HybridCheck
             while (n-- > 0)
             {
                 anim.Update(1f / 60);
+                foreach (var pair in samples)
+                {
+                    int i = pair.Key;
+                    int hash = (anim.IsInTransition(i) ? anim.GetNextAnimatorStateInfo(i)
+                        : anim.GetCurrentAnimatorStateInfo(i)).shortNameHash;
+                    if (previous[i] == hash) continue;
+                    previous[i] = hash;
+                    foreach (var d in pair.Value[hash].behaviours.OfType<VRCAvatarParameterDriver>())
+                    foreach (var p in d.parameters)
+                    {
+                        if (!d.localOnly || p.type != Driver.ChangeType.Copy)
+                            throw new Exception("Unexpected sample driver");
+                        anim.SetFloat(p.name, anim.GetFloat(p.source));
+                    }
+                }
                 var s = states[anim.GetCurrentAnimatorStateInfo(layer).shortNameHash];
                 if (s.name == last) continue;
                 last = s.name;
@@ -79,7 +98,15 @@ public static class HybridCheck
         Check(0, 0, 0, false);
         Press("Anchor");
         anim.SetBool("VRCROS_Key_Forward", true);
-        Frames(30);
+        int changes = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            float before = yaw.parent.localPosition.z;
+            Frames(1);
+            if (yaw.parent.localPosition.z > before + .00001f) changes++;
+        }
+        Debug.Log("HYBRID moving frames in first second: " + changes);
+        if (changes < 35) throw new Exception("Discrete rendering");
         if (yaw.parent.localPosition.z <= 0 || yaw.parent.localPosition.z >= .5f)
             throw new Exception("Expected intermediate translation");
         anim.SetBool("VRCROS_Key_Forward", false);

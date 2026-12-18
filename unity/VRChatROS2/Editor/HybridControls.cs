@@ -28,6 +28,45 @@ namespace Decwest.VRChatROS2
             new Driver.Parameter { name = name, value = value,
                 type = add ? Driver.ChangeType.Add : Driver.ChangeType.Set };
 
+        // Cross-fade two frozen copies of each axis on the wearer. The incoming state
+        // samples the newest target while the outgoing state retains the last sample.
+        // Keep the normal synced blend tree for observers and the external OSC tree as-is.
+        void SmoothStandalone(AnimatorStateMachine machine, AnimatorState raw, AnimatorState osc,
+            BlendTree source)
+        {
+            AnimatorState Sample(string suffix)
+            {
+                string sample = source.blendParameter + suffix;
+                fx.AddParameter(sample, AnimatorControllerParameterType.Float);
+                var tree = UnityEngine.Object.Instantiate(source);
+                tree.name = tree.blendParameter = sample;
+                AssetDatabase.AddObjectToAsset(tree, fx);
+                var state = machine.AddState(sample);
+                state.writeDefaultValues = false;
+                state.motion = tree;
+                var driver = state.AddStateMachineBehaviour<VRCAvatarParameterDriver>();
+                driver.localOnly = true;
+                driver.parameters = new System.Collections.Generic.List<Driver.Parameter> {
+                    new Driver.Parameter { type = Driver.ChangeType.Copy,
+                        source = source.blendParameter, name = sample }
+                };
+                EditorUtility.SetDirty(driver);
+                Go(state, osc, External);
+                Go(state, raw, Lock, false);
+                return state;
+            }
+            var a = Sample("_A");
+            var b = Sample("_B");
+            Go(raw, a, Lock).AddCondition(Mode.If, 0, "IsLocal");
+            foreach (var t in new[] { Go(a, b, Lock), Go(b, a, Lock) })
+            {
+                t.hasFixedDuration = true;
+                t.duration = .10f;
+                t.interruptionSource = TransitionInterruptionSource.Source;
+                t.orderedInterruption = true;
+            }
+        }
+
         internal void HybridControls()
         {
             // Only the wearer integrates motion. Observers consume the resulting synced pose.
