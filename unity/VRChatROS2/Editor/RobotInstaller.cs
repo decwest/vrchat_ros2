@@ -51,6 +51,12 @@ namespace Decwest.VRChatROS2
         public static VRCAvatarDescriptor Build(VRCAvatarDescriptor original, string file, bool measurePose = false,
             bool camera = false, bool spout = false, bool large = false, bool configured = false, bool castella = false, bool syncOnly = false)
         {
+            return BuildCore(original, file, measurePose, camera, spout, large, configured, castella, syncOnly, false);
+        }
+
+        internal static VRCAvatarDescriptor BuildCore(VRCAvatarDescriptor original, string file, bool measurePose,
+            bool camera, bool spout, bool large, bool configured, bool castella, bool syncOnly, bool pilot)
+        {
             if (syncOnly && (measurePose || camera || spout || large || configured || castella))
                 throw new ArgumentException("Select syncOnly alone for the sensor-free Castella profile.");
             configured |= castella;
@@ -131,6 +137,11 @@ namespace Decwest.VRChatROS2
                 }
                 if (measurePose || camera)
                     PoseProbe.Install(body, origin, fx, folder, spec, spout);
+                if (pilot)
+                {
+                    clone.name = original.name + " (ROS 2 Pilot)";
+                    PilotMenu.Add(clone, fx, folder);
+                }
                 fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");
                 return clone;

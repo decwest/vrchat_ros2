@@ -1,0 +1,80 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using Menu = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu;
+
+namespace Decwest.VRChatROS2
+{
+    public static class PilotMenu
+    {
+        [MenuItem("Tools/VRChat ROS 2/Create Castella Pilot avatar from URDF")]
+        static void Install()
+        {
+            var original = Selection.activeGameObject?.GetComponent<VRCAvatarDescriptor>();
+            if (!original || !original.gameObject.scene.IsValid())
+                throw new InvalidOperationException("Select an avatar root in the scene.");
+            string path = EditorUtility.OpenFilePanel("Lightweight Castella URDF", "", "urdf");
+            if (path.Length != 0) Selection.activeGameObject = Build(original, path).gameObject;
+        }
+
+        public static VRCAvatarDescriptor Build(VRCAvatarDescriptor original, string file)
+        {
+            var menu = original.customExpressions ? original.expressionsMenu : null;
+            if (menu && menu.controls.Count >= 8)
+                throw new InvalidOperationException("Reserve one free root menu slot for Castella.");
+            return RobotInstaller.BuildCore(original, file, measurePose: false, camera: false,
+                spout: false, large: false, configured: false, castella: false, syncOnly: true, pilot: true);
+        }
+
+        internal static void Add(VRCAvatarDescriptor clone, RobotFx fx, string folder)
+        {
+            Menu Create(string name, Menu source = null)
+            {
+                var menu = source ? UnityEngine.Object.Instantiate(source) : ScriptableObject.CreateInstance<Menu>();
+                AssetDatabase.CreateAsset(menu, Path.Combine(folder, name + ".asset").Replace('\\', '/'));
+                return menu;
+            }
+            void Sub(Menu parent, string label, Menu child)
+            {
+                parent.controls.Add(new Menu.Control {
+                    name = label, type = Menu.Control.ControlType.SubMenu, subMenu = child
+                });
+            }
+            void Button(Menu menu, string label, string key, bool define = true)
+            {
+                string parameter = "VRCROS_Pilot_" + key;
+                if (define) fx.Parameter(parameter, false, true);
+                menu.controls.Add(new Menu.Control {
+                    name = label, type = Menu.Control.ControlType.Button, value = 1,
+                    parameter = new Menu.Control.Parameter { name = parameter }
+                });
+            }
+            var root = Create("PilotRoot", clone.expressionsMenu);
+            var drive = Create("Castella");
+            var setup = Create("Demo");
+            Sub(root, "Castella", drive);
+            Button(drive, "前進 50cm", "Forward");
+            Button(drive, "右旋回 45°", "TurnRight");
+            Button(drive, "右へ 50cm", "Right");
+            Button(drive, "STOP", "Stop");
+            Button(drive, "後退 50cm", "Back");
+            Sub(drive, "固定・実演", setup);
+            Button(drive, "左へ 50cm", "Left");
+            Button(drive, "左旋回 45°", "TurnLeft");
+            Button(setup, "固定", "Anchor");
+            Button(setup, "前進 2m", "Pass");
+            Button(setup, "STOP", "Stop", false);
+            Button(setup, "後退 2m", "Return");
+            Button(setup, "追従に戻す", "Follow");
+            clone.expressionsMenu = root;
+            foreach (var menu in new[] {root, drive, setup})
+            {
+                EditorUtility.SetDirty(menu);
+                AssetDatabase.SaveAssetIfDirty(menu);
+            }
+            EditorUtility.SetDirty(clone);
+        }
+    }
+}
