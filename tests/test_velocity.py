@@ -5,6 +5,16 @@ from vrchat_ros2_plugins.velocity import STOP, VelocityControl
 
 
 class MotionTest(unittest.TestCase):
+    def test_differential(self):
+        with self.assertRaises(ValueError):
+            VelocityControl(0, 5, drive="other")
+        v = VelocityControl(0, 5, drive="differential")
+        self.assertTrue(v.command(0, .25, 0., 1.))
+        self.assertGreater(v.advance(.1).yaw, 0.)
+        self.assertFalse(v.command(.1, .1, .2, 0.))
+        self.assertEqual(v.velocity, STOP)
+        self.assertTrue(v.command(.2, -.25, 0., 0.))
+
     def test_timeout(self):
         v = VelocityControl(0, 5)
         v.command(1, 0., .5, 0., age=.1)

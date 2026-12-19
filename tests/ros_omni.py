@@ -15,7 +15,7 @@ from tf2_msgs.msg import TFMessage
 from vrchat_ros2_bridge.osc import messages, PREFIX
 
 
-def check():
+def check(differential=False):
     rclpy.init()
     node = rclpy.create_node('omni_check')
     pub = node.create_publisher(TwistStamped, 'cmd_vel', 1)
@@ -39,25 +39,37 @@ def check():
             if time.monotonic() > deadline:
                 raise TimeoutError((len(odom), len(frames), osc))
             poll()
+        if differential:
+            end = time.monotonic()+.4
+            while time.monotonic() < end:
+                m = TwistStamped()
+                m.header.stamp = node.get_clock().now().to_msg()
+                m.twist.linear.y = .4
+                pub.publish(m)
+                poll()
+            assert all(msg.pose.pose.position.y == 0 for msg in odom)
         end = time.monotonic()+.5
         while time.monotonic() < end:
             m = TwistStamped()
             m.header.stamp = node.get_clock().now().to_msg()
-            m.twist.linear.x, m.twist.linear.y = .2, .4
+            m.twist.linear.x, m.twist.linear.y = .2, 0. if differential else .4
             pub.publish(m)
             poll()
         end = time.monotonic()+1.
         while time.monotonic() < end:
             poll()
         p = odom[-1].pose.pose.position
-        assert .14 < p.x < .26 and abs(p.y-2*p.x) < 1e-6, p
+        expected_y = 0 if differential else 2*p.x
+        assert .14 < p.x < .26 and abs(p.y-expected_y) < 1e-6, p
         assert odom[-1].twist.twist.linear.y == 0.
         tf = frames[-1].transforms[0]
         assert tf.header.frame_id == 'odom' and tf.child_frame_id == 'base_footprint'
         assert abs(tf.transform.translation.y-p.y) < 1e-6
         assert abs(osc[PREFIX+'X'] + p.y/5) < 1e-6
         assert abs(osc[PREFIX+'Z'] - p.x/5) < 1e-6
-        print("PASS: combined forward/lateral command, watchdog, TF and OSC")
+        print("PASS:", "differential" if differential else "omni", "watchdog, TF and OSC")
+    node.destroy_node()
+    rclpy.shutdown()
 
 
 if __name__ == '__main__':
@@ -79,3 +91,11 @@ if __name__ == '__main__':
         finally:
             process.send_signal(signal.SIGINT)
             process.wait(timeout=20)
+    os.environ['ROS_DOMAIN_ID'] = '85'
+    process = subprocess.Popen(['ros2', 'launch', 'vrchat_ros2_examples', 'sync.launch.py',
+                                'drive:=differential', 'osc_port:=19000'])
+    try:
+        check(differential=True)
+    finally:
+        process.send_signal(signal.SIGINT)
+        process.wait(timeout=20)

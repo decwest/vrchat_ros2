@@ -2,12 +2,14 @@
 
 URDFで記述した移動ロボットを既存のVRChatワールドに持ち込み、ROS 2から走らせるためのプロジェクトです。Gazeboで使っている機体記述、コントローラー、Nav2のノードを共用し、実験者と参加者が同じワールドでロボットを観察できることを目指します。
 
-**差動二輪ロボット diffbot の試作版です。** ROS 2 Lyricalを主対象とし、Jazzy・Humbleでも動作を検査します。既存ワールドに追加のUdonやサーバーを置かず、アバターのFXとOSCを使う構成です。
+**[TurtleBot3 Burgerを試す](docs/mesh_robots.md)** · [Hybrid版の操作](docs/hybrid.md) · [センサー付きカステラちゃん](docs/castella.md)
+
+既存ワールドに追加のUdonやサーバーを置かず、アバターのFXとOSCを使います。TurtleBot3 Burger、WHILL CR2、カステラちゃんは同じメッシュ変換手順で導入できます。以下は差動二輪のdiffbotとセンサーの試作手順です。ROS 2 Lyricalを主対象とし、Jazzy・Humbleでも動作を検査します。
 
 - 走行指令は `/cmd_vel`（TwistStamped）から `diff_drive_controller`、`VRChatSystem` の車輪状態、オドメトリを経てアバターに届きます。
 - センサーは `laser_link` に置いた19本のVRCRaycastから距離比を受け、`/scan`（LaserScan）として配信します。初期設定の対象はワールドの壁などです。
 - 実験用の [PosePublisher](docs/pose_publisher.md) は、VRChatが描画した機体の位置と向きを `/vrchat/pose` に配信します。[カメラ版](docs/camera_trial.md)では機体視点の80 × 60 pxのRGB、深度、`CameraInfo` も取得できます。
-- **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)はローカルの1クライアントでの結果です。[Nav2による直進時の減速・停止](docs/front_monitor.md)を確認しました。参加者間の同期と迂回走行は未検証です。
+- **検証範囲**　WSL 2とDocker DesktopでROS 2 Lyricalを起動し、Windows版VRChatでテストアバターの前進・左旋回・距離の変化を確認しました。[走行記録](#走行記録)と[Nav2による直進時の減速・停止](docs/front_monitor.md)はローカルでの結果です。カステラちゃんのStandalone走行では[複数参加者からの視認](docs/sync.md)も確認しました。迂回走行は未検証です。
 
 [3環境の統合テスト結果](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml?query=branch%3Aprototype%2Fdiffbot-osc) ・ [検証用URDF](samples/diffbot.urdf) ・ [ROS 2走行試験](tools/drive_trial.py) ・ [OSC単体デモ](tools/osc_demo.py)
 

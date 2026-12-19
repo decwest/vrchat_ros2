@@ -65,6 +65,28 @@ namespace Decwest.VRChatROS2
                     assets.Add(links[(string)link.Attribute("name")], visual, robot);
         }
 
+        // Hybrid drives a rigid model. Batch repeated materials at the zero joint pose,
+        // keeping the URDF frame tree available for later sensor mounts.
+        internal static void BatchRigid(Transform root, string folder)
+        {
+            int index = 0;
+            foreach (var group in root.GetComponentsInChildren<MeshRenderer>(true)
+                .GroupBy(r => r.sharedMaterial).Where(g => g.Count() > 1))
+            {
+                var parts = group.Select(r => new CombineInstance {
+                    mesh = r.GetComponent<MeshFilter>().sharedMesh,
+                    transform = root.worldToLocalMatrix * r.transform.localToWorldMatrix
+                }).ToArray();
+                var mesh = new Mesh { indexFormat = IndexFormat.UInt32, name = group.Key.name };
+                mesh.CombineMeshes(parts);
+                AssetDatabase.CreateAsset(mesh, folder + "/batch" + index++ + ".asset");
+                var body = Urdf.Child(root, "Visual_" + mesh.name);
+                body.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                body.gameObject.AddComponent<MeshRenderer>().sharedMaterial = group.Key;
+                foreach (var part in group) UnityEngine.Object.DestroyImmediate(part.gameObject);
+            }
+        }
+
         string Resolve(string uri)
         {
             string prefix = "package://" + Path.GetFileName(package) + "/";

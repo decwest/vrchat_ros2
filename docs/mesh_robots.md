@@ -1,0 +1,62 @@
+# Phase 7　URDFからHybridアバターを作る
+
+TurtleBot3 Burger、WHILL CR2、カステラちゃんを共通の手順でPC版VRChatへ導入します。まずWindows上でこのリポジトリのルートに移動します。成果物はリポジトリの外に置きます。
+
+## Burgerで始める
+
+Python 3.12、Unity 2022.3.22f1、Avatars SDK 3.10.7で確認しました。
+
+```powershell
+python -m pip install numpy pymeshlab==2025.7.post1 xacro==2.2.0
+python samples/turtlebot3_burger.py ../robots-lite
+```
+
+[サンプル](../samples/turtlebot3_burger.py)は[ROBOTISの固定リビジョン](https://github.com/ROBOTIS-GIT/turtlebot3/tree/0def6a8d61f169a5727846a6aa7d79ebf4406b0a/turtlebot3_description)からURDF、STL 4点、ライセンスをダウンロードし、各ファイルのSHA-256を確認して変換します。外部モデルはこのリポジトリに同梱しません。出力は `../robots-lite/turtlebot3_description/urdf/turtlebot3_burger.urdf` です。再実行時は新しい出力先を指定します。
+
+1. Unityの作業用コピーに[パッケージ](../unity/VRChatROS2)を導入し、メニューに1枠空きのあるロボット未搭載のアバターを選びます。
+2. **Tools → VRChat ROS 2 → Create Hybrid avatar from mesh URDF** から変換後のURDFを選びます。元アバターを無効にし、別シーンに保存してPC向けBuild & Testを実行します。
+3. SDK Test Avatarsから装着し、**Expressions → Burger → 固定・実演 → 固定** を選びます。最初は機体メニューのOSCをオフにします。1階層戻って前進、旋回、STOPを試します。終了時は「追従に戻す」を選びます。
+
+## 手元のモデルを同じ方法で変換する
+
+[共通変換ツール](../tools/prepare_robot.py)の入力は `パッケージ名/urdf/ファイル名` です。出力は `出力先/パッケージ名/urdf/指定名.urdf` です。同じ出力先の既存パッケージは上書きしません。以下はそれぞれ独立した例です。
+
+```powershell
+# ROBOTISのソースを既に持っている場合。拡張子が.urdfでもXacroを使用
+python tools/prepare_robot.py ../turtlebot3/turtlebot3_description/urdf/turtlebot3_burger.urdf ../local-lite --name turtlebot3_burger --menu Burger --xacro
+
+# WHILL_CR2_clean_URDF.zipを展開し、package://形式のバスケットなし標準版を使用
+python tools/prepare_robot.py ../whill_cr2_clean_description/urdf/whill_cr2_clean.urdf ../robots-lite --name whill_cr2 --menu WHILL
+
+# カステラちゃんの元モデル
+python tools/prepare_robot.py ../ytlab_castella/ytlab_castella_modules/urdf/urdf.urdf ../robots-lite --name castella --menu Castella --drive omni
+```
+
+Unity側は上記と同じです。`--menu` がExpressionsの表示名になります。入力モデルの取得と利用条件の確認は各自で行ってください。`--xacro` は信頼できる入力にのみ使います。ROSパッケージの検索を伴うXacroは必要な環境で事前に展開してください。
+
+## 操作とROS 2
+
+- `--drive differential`（既定）ではメニューから横移動を除きます。`--drive omni` は横移動も可能です。車輪の角度や接地力は計算しません。
+- [Hybridの操作方法](hybrid.md)を共用します。外部制御はPilotまたはROS 2の片方だけを起動します。
+- ROS 2から動かすには、VRChat本体のOSCを有効にし、追従中に機体メニューのOSCもオンにします。静止してから次のコマンドで起動します。ブリッジは起動すると固定を指令します。外部制御中の停止はROS 2側で行ってください。障害物の自動検出はありません。
+
+```powershell
+docker build -t vrchat-ros2:mesh .
+docker run --rm -it --name mesh-robot vrchat-ros2:mesh bash -c 'source install/setup.bash && ros2 launch vrchat_ros2_examples sync.launch.py drive:=differential osc_host:=host.docker.internal'
+```
+
+別の端末からコンテナ内の `/cmd_vel`（TwistStamped）に時刻付き指令を送ります。ROS 2側にも同じ走行方式を指定してください。カステラちゃんは `drive:=omni` です。差動走行時は横速度を含む指令全体を拒否して停止します。機体メニューの設定はROS 2へ自動転送されません。
+
+## 検証した範囲
+
+| 機体 | 元の三角形数 | 軽量版 | Unityの描画メッシュ数 | 幅 × 高さ × 奥行き（概算） |
+|---|---:|---:|---:|---|
+| Burger | 154,434 | 29,994 | 2 | 0.18 × 0.19 × 0.14 m |
+| WHILL CR2 | 470,702 | 29,901 | 22 | 0.55 × 0.86 × 0.99 m |
+| カステラちゃん | 743,098 | 29,966 | 6 | 0.50 × 0.83 × 0.83 m |
+
+3機種でUnityの描画と[HybridCheck](../tests/unity/HybridCheck.cs)を確認しました。BurgerとWHILLはSDK Build & Testまで実行しました。クライアントでの走行と他者からの見え方は別途確認が必要です。
+
+- 単一パッケージ内の `package://`、ルート `base_footprint`、名前付きの不透明な材質、バイナリSTLと従来の顔パネル用DAE・PNGが対象です。任意のCOLLADAや複数パッケージの参照には未対応です。
+- 表示用に衝突形状と慣性情報を除き、関節はゼロ位置で固定します。Unityでは同じ材質の部品を統合します。リンクツリーは残りますが、関節のアニメーションには使えません。センサー付きカステラちゃんには[従来の専用手順](castella.md)を使います。
+- 三角形数はインスタンスごとに数え、既定の上限は機体単体で30,000です。各STLの外接箱の変化を3 mm以内に制限します。表面の細部、アバター全体の描画負荷や他者側の表示は保証しません。

@@ -13,6 +13,7 @@ namespace Decwest.VRChatROS2
         static void Install() => Select(false);
 
         [MenuItem("Tools/VRChat ROS 2/Create Castella Hybrid avatar from URDF")]
+        [MenuItem("Tools/VRChat ROS 2/Create Hybrid avatar from mesh URDF")]
         static void InstallHybrid() => Select(true);
 
         static void Select(bool hybrid)
@@ -20,7 +21,7 @@ namespace Decwest.VRChatROS2
             var original = Selection.activeGameObject?.GetComponent<VRCAvatarDescriptor>();
             if (!original || !original.gameObject.scene.IsValid())
                 throw new InvalidOperationException("Select an avatar root in the scene.");
-            string path = EditorUtility.OpenFilePanel("Lightweight Castella URDF", "", "urdf");
+            string path = EditorUtility.OpenFilePanel("Prepared mesh URDF", "", "urdf");
             if (path.Length != 0) Selection.activeGameObject = Build(original, path, hybrid).gameObject;
         }
 
@@ -28,13 +29,14 @@ namespace Decwest.VRChatROS2
         {
             var menu = original.customExpressions ? original.expressionsMenu : null;
             if (menu && menu.controls.Count >= 8)
-                throw new InvalidOperationException("Reserve one free root menu slot for Castella.");
+                throw new InvalidOperationException("Reserve one free root menu slot for the robot.");
             return RobotInstaller.BuildCore(original, file, measurePose: false, camera: false,
                 spout: false, large: false, configured: false, castella: false, syncOnly: true, pilot: true,
                 hybrid: hybrid);
         }
 
-        internal static void Add(VRCAvatarDescriptor clone, RobotFx fx, string folder, bool hybrid)
+        internal static void Add(VRCAvatarDescriptor clone, RobotFx fx, string folder, bool hybrid,
+            string label, bool lateral)
         {
             Menu Create(string name, Menu source = null)
             {
@@ -58,16 +60,16 @@ namespace Decwest.VRChatROS2
                 });
             }
             var root = Create("PilotRoot", clone.expressionsMenu);
-            var drive = Create("Castella");
+            var drive = Create("Drive");
             var setup = Create("Demo");
-            Sub(root, "Castella", drive);
+            Sub(root, label, drive);
             Button(drive, "前進 50cm", "Forward");
             Button(drive, "右旋回 45°", "TurnRight");
-            Button(drive, "右へ 50cm", "Right");
+            if (lateral) Button(drive, "右へ 50cm", "Right");
             Button(drive, "STOP", "Stop");
             Button(drive, "後退 50cm", "Back");
             Sub(drive, "固定・実演", setup);
-            Button(drive, "左へ 50cm", "Left");
+            if (lateral) Button(drive, "左へ 50cm", "Left");
             Button(drive, "左旋回 45°", "TurnLeft");
             Button(setup, "固定", "Anchor");
             Button(setup, "前進 2m", "Pass");

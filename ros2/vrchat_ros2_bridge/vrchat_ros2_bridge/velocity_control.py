@@ -1,4 +1,4 @@
-"""Kinematic odometry for holonomic avatars."""
+"""Kinematic odometry for planar avatars."""
 import math
 import time
 
@@ -16,7 +16,9 @@ class Controller(Node):
     def __init__(self):
         super().__init__("velocity_control")
         self.front = self.declare_parameter('front_only', False).value
-        self.control = VelocityControl(time.monotonic(), EXTENT, timeout=.2 if self.front else .5)
+        drive = self.declare_parameter('drive', 'omni').value
+        self.control = VelocityControl(time.monotonic(), EXTENT, timeout=.2 if self.front else .5,
+                                       drive=drive)
         self.pub = self.create_publisher(Odometry, 'odom', 1)
         self.tf = TransformBroadcaster(self)
         self.create_subscription(TwistStamped, 'cmd_vel', self.command, 1)

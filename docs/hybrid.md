@@ -4,6 +4,8 @@ PC版VRChat向けのカステラちゃんです。ここでいうStandaloneは�
 
 ## 操作
 
+TurtleBot3 BurgerとWHILL CR2は[共通の導入手順](mesh_robots.md)を参照してください。以下のCastellaをBurgerまたはWHILLに読み替えます。差動走行の機体には横移動ボタンがありません。
+
 **Expressions → Castella → 固定・実演 → OSC** で切り替えます。初期値はオフです。VRChat本体のOSC設定は別にあります。
 
 | OSCスイッチ | 操作の準備 |

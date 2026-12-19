@@ -7,7 +7,10 @@ STOP = (0., 0., 0.)
 
 
 class VelocityControl:
-    def __init__(self, now, extent, timeout=.5):
+    def __init__(self, now, extent, timeout=.5, *, drive="omni"):
+        if drive not in ("omni", "differential"):
+            raise ValueError(f"Unknown drive: {drive}")
+        self.drive = drive
         self.last = self.expires = now
         self.extent = extent
         self.timeout = timeout
@@ -16,7 +19,8 @@ class VelocityControl:
 
     def command(self, now, vx, vy, wz, age=0.):
         self.advance(now)
-        if (not all(map(math.isfinite, (vx, vy, wz, age))) or
+        if ((self.drive == "differential" and vy != 0) or
+                not all(map(math.isfinite, (vx, vy, wz, age))) or
                 not -.1 <= age < self.timeout or math.hypot(vx, vy) > 1 or abs(wz) > math.pi):
             self.velocity = STOP
             return False

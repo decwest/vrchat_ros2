@@ -2,59 +2,14 @@
 import argparse
 from pathlib import Path
 import shutil
-import struct
 import xml.etree.ElementTree as ET
 
-import pymeshlab
-import numpy as np
+from mesh_reduction import simplify
 
 # Keep more detail on the exposed frame, wheels and forward sensors.
 TARGETS = {"base_link": 9000, "front_link_1": 4800, "realsense_1_link_2": 1500,
            "hesai_link_1": 1600, "top_board": 300, "skirt": 1200,
            "display": 2700, "lidar_cover": 900}
-STL = np.dtype([("normal", "<f4", 3), ("v", "<f4", (3, 3)), ("attr", "<u2")])
-
-
-def bounds(v):
-    v = v.reshape(-1, 3)
-    return np.stack([v.min(axis=0), v.max(axis=0)])
-
-
-def simplify(source, dest):
-    with source.open("rb") as f:
-        f.seek(80)
-        count, = struct.unpack("<I", f.read(4))
-        if not count or source.stat().st_size != 84 + count * 50:
-            raise ValueError(f"Expected binary STL: {source}")
-        original = np.fromfile(f, dtype=STL)["v"]
-    if not np.isfinite(original).all():
-        raise ValueError(f"Invalid coordinates: {source}")
-    target = TARGETS.get(source.stem, 800)
-    if count <= target:
-        shutil.copyfile(source, dest)
-        return count, count, 0.
-    vertices, indices = np.unique(original.reshape(-1, 3), axis=0, return_inverse=True)
-    meshes = pymeshlab.MeshSet()
-    meshes.add_mesh(pymeshlab.Mesh(vertices.astype('f8'), indices.reshape(-1, 3).astype('i4')))
-    meshes.meshing_decimation_quadric_edge_collapse(
-        targetfacenum=target, qualitythr=0.1, optimalplacement=False)
-    mesh = meshes.current_mesh()
-    triangles = mesh.vertex_matrix()[mesh.face_matrix()]
-    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    length = np.linalg.norm(normals, axis=1)
-    valid = length > 1e-9
-    result = np.zeros(valid.sum(), dtype=STL)
-    result["v"] = triangles[valid]
-    result["normal"] = normals[valid] / length[valid, None]
-    if not len(result) or not np.isfinite(result["v"]).all():
-        raise ValueError(f"Invalid reduction: {source}")
-    error = np.abs(bounds(original) - bounds(result["v"])).max()
-    if error > 3.0:
-        raise ValueError(f"Bounds changed by more than 3 mm: {source}")
-    with dest.open("xb") as f:
-        f.write(struct.pack("<80sI", b"VRChat visual mesh", len(result)))
-        result.tofile(f)
-    return count, len(result), float(error)
 
 
 def prepare(source, output):
@@ -85,7 +40,7 @@ def prepare(source, output):
         if src.suffix.lower() == ".stl":
             if [float(x) for x in item.get("scale", "").split()] != [.001] * 3:
                 raise ValueError("Expected millimetre STL")
-            old, new, delta = simplify(src, dst)
+            old, new, delta = simplify(src, dst, TARGETS.get(src.stem, 800), .001)
             print(f"{src.name}: {old} -> {new}, max bounds change {delta:.3f} mm")
             before += old
             after += new

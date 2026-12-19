@@ -100,17 +100,29 @@ namespace Decwest.VRChatROS2
                     throw new InvalidOperationException("Cannot create a new asset folder.");
                 created = true;
                 Transform laser, body;
+                string label = "Castella";
+                bool lateral = true;
                 Urdf.CameraSpec spec;
                 if (castella || syncOnly)
                 {
                     var robot = Urdf.Read(file);
                     var links = Urdf.BuildTree(robot, yaw, "base_footprint");
-                    if (syncOnly && !links.ContainsKey("vrchat_camera_optical_frame"))
-                        throw new FormatException("Use the lightweight output of prepare_castella.py.");
+                    var profile = robot.Element("vrchat");
+                    if (syncOnly && profile != null)
+                    {
+                        label = (string)profile.Attribute("menu");
+                        var drive = (string)profile.Attribute("drive");
+                        if (string.IsNullOrWhiteSpace(label) || (drive != "omni" && drive != "differential"))
+                            throw new FormatException("Invalid vrchat menu or drive profile.");
+                        lateral = drive == "omni";
+                    }
+                    else if (syncOnly && !links.ContainsKey("vrchat_camera_optical_frame"))
+                        throw new FormatException("Use tools/prepare_robot.py or tools/prepare_castella.py.");
                     spec = syncOnly ? null : Urdf.ReadCamera(robot, links, true, false);
-                    laser = links["laser_link"];
+                    laser = syncOnly ? null : links["laser_link"];
                     body = links["base_footprint"];
                     MeshPreview.AddVisuals(file, folder, robot, links);
+                    if (syncOnly && profile != null) MeshPreview.BatchRigid(body, folder);
                 }
                 else
                 {
@@ -140,9 +152,9 @@ namespace Decwest.VRChatROS2
                     PoseProbe.Install(body, origin, fx, folder, spec, spout);
                 if (pilot)
                 {
-                    clone.name = original.name + (hybrid ? " (ROS 2 Hybrid)" : " (ROS 2 Pilot)");
-                    PilotMenu.Add(clone, fx, folder, hybrid);
-                    if (hybrid) fx.HybridControls();
+                    clone.name = original.name + " (ROS 2 " + label + (hybrid ? " Hybrid)" : " Pilot)");
+                    PilotMenu.Add(clone, fx, folder, hybrid, label, lateral);
+                    if (hybrid) fx.HybridControls(lateral);
                 }
                 fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");

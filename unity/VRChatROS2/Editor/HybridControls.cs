@@ -90,7 +90,7 @@ namespace Decwest.VRChatROS2
             Go(b, a, Lock);
         }
 
-        internal void HybridControls()
+        internal void HybridControls(bool lateral)
         {
             // Only the wearer integrates motion. Observers consume the resulting synced pose.
             Parameter(External, true, true);
@@ -183,9 +183,9 @@ namespace Decwest.VRChatROS2
                 Go(start, dispatch, "IsLocal");
             }
             Move("Forward", 0);
-            Move("Right", 2);
+            if (lateral) Move("Right", 2);
             Move("Back", 4);
-            Move("Left", 6);
+            if (lateral) Move("Left", 6);
             Move("Pass", 0, 200);
             Move("Return", 4, 200);
             Move("TurnLeft", 1, 25);

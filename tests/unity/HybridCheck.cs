@@ -140,10 +140,12 @@ public static class HybridCheck
         if (angle >= 0 || angle <= -45) throw new Exception("Expected intermediate rotation");
         anim.SetBool("VRCROS_Key_TurnLeft", false);
         Frames(105);
-        Press("Right", 160);
-        Check(.353553f, .853553f, -45, true);
+        bool lateral = types.ContainsKey("VRCROS_Key_Right");
+        Press(lateral ? "Right" : "Forward", 160);
+        float x = lateral ? .353553f : -.353553f;
+        Check(x, .853553f, -45, true);
         for (int i = 0; i < 3; i++) Press("TurnLeft");
-        Check(.353553f, .853553f, 180, true);
+        Check(x, .853553f, 180, true);
         anim.SetBool("VRCROS_Key_TurnLeft", true);
         for (int i = 0; i < 110; i++)
         {
@@ -153,7 +155,7 @@ public static class HybridCheck
             float delta = Mathf.DeltaAngle(before, yaw.localEulerAngles.y);
             if (delta > .001f || delta < -1f) throw new Exception($"Yaw seam: {delta}");
         }
-        Check(.353553f, .853553f, 135, true);
+        Check(x, .853553f, 135, true);
         Press("Follow");
         Press("Anchor");
         Press("Pass", 0);
