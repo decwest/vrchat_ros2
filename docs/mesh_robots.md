@@ -55,7 +55,18 @@ docker run --rm -it --name mesh-robot vrchat-ros2:mesh bash -c 'source install/s
 | WHILL CR2 | 470,702 | 29,901 | 22 | 0.55 × 0.86 × 0.99 m |
 | カステラちゃん | 743,098 | 29,966 | 6 | 0.50 × 0.83 × 0.83 m |
 
-3機種でUnityの描画と[HybridCheck](../tests/unity/HybridCheck.cs)を確認しました。BurgerとWHILLはSDK Build & Testまで実行しました。クライアントでの走行と他者からの見え方は別途確認が必要です。
+3機種でUnityの描画と[HybridCheck](../tests/unity/HybridCheck.cs)を確認しました。BurgerとWHILLはSDK Build & Testで作ったローカル版をPC版VRChatで走行させました。両機種とも他の参加者からの見え方は未確認です。
+
+### 2026-12-20　PC版VRChatでの走行
+
+着用者がBurgerとWHILLの両方でStandaloneの前進を目視しました。続いて機体のOSCをオンにし、Docker Desktop上のROS 2 Lyricalで `sync.launch.py drive:=differential` を起動しました。[走行試験](../tools/sync_trial.py)のmotionから横移動2区間を除き、前進50 cm、後退50 cm、左90°、右90°を各2秒、間に2秒の停止を挟んで実行しました。Burgerは2回目、WHILLは1回目に着用者が4動作を確認しました。
+
+| 機体 | 前進最大 | 左旋回最大 | 終了時の前後位置 | 終了時のヨー角 | 固定解除 |
+|---|---:|---:|---:|---:|---|
+| Burger（2回目） | 0.500 m | 90.16° | −1.2 mm | +0.16° | 確認 |
+| WHILL CR2 | 0.501 m | 90.00° | +0.4 mm | −0.23° | 確認 |
+
+数値はVRChatからOSCで返ったアバターのZ、Yaw、Lockを使用しました。Zは5倍してメートルに換算し、YawはFXの45°刻みの補間を反映して左正に換算しました。ワールド内の座標や走行精度を独立に測定した値ではありません。
 
 - 単一パッケージ内の `package://`、ルート `base_footprint`、名前付きの不透明な材質、バイナリSTLと従来の顔パネル用DAE・PNGが対象です。任意のCOLLADAや複数パッケージの参照には未対応です。
 - 表示用に衝突形状と慣性情報を除き、関節はゼロ位置で固定します。Unityでは同じ材質の部品を統合します。リンクツリーは残りますが、関節のアニメーションには使えません。センサー付きカステラちゃんには[従来の専用手順](castella.md)を使います。
