@@ -1,4 +1,52 @@
-# プラグイン設計
+# Phase 7　Gazeboと共通のURDF/Xacroを使う
+
+Gazebo Sim向けの機体記述をそのまま保管し、[変換ツール](../tools/prepare_robot.py)でVRChat用の軽量なコピーを作ります。Unityと[robot.launch.py](../ros2/vrchat_ros2_examples/launch/robot.launch.py)には**同じ変換済みURDF**を渡します。[変換規則](../ros2/vrchat_ros2_plugins/vrchat_ros2_plugins/profile.py)は既知の宣言だけを読み、Gazeboの共有ライブラリを実行しません。変換後のファイルはGazebo用の物理情報を省いています。
+
+## 変換と起動
+
+[メッシュの準備とUnityの操作](mesh_robots.md)を参照してください。リポジトリのルートで、必要な機体だけを生成します。Xacroは信頼できる入力に限定してください。
+
+```powershell
+python -m pip install numpy pymeshlab==2025.7.post1 xacro==2.2.0
+python samples/turtlebot3_burger.py ../with-sensors --lidar
+python -X utf8 tools/prepare_robot.py ../ytlab_castella/ytlab_castella_modules/urdf/castella.urdf.xacro ../with-sensors --name castella --menu Castella --xacro --xacro-arg enable_hesai:=false --lidar lrf_1 --rgbd camera_2
+```
+
+- Burgerは[共通Xacro](../samples/burger.urdf.xacro)でROBOTISのURDFをincludeします。Gazebo向けに展開するときは、このXacroを `turtlebot3_burger.urdf` の隣に置きます。距離計は両環境で比較するために前方19方向に設定した例です。
+- [カステラちゃんのXacro](https://github.com/Takahashi-Lab-Keio/ytlab_castella/blob/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules/urdf/castella.urdf.xacro)は編集不要です。`--xacro-arg` は繰り返し指定できます。Windowsで直接解決できる `$(find ...)` はトップレベルの自パッケージへのincludeです。他パッケージを参照する場合はROS環境で先に展開し、同じパッケージの `urdf/` に保存して `--xacro` を外します。メッシュは同一パッケージに置きます。
+
+Unityで **Create Hybrid avatar from mesh URDF** を使い、ローカルのBuild & Testで確認します。VRChat本体と機体メニューのOSCを両方オンにします。以下はカステラちゃんの例です。Burgerでは `$model` を `../with-sensors/turtlebot3_description/urdf/turtlebot3_burger.urdf` に替えます。
+
+```powershell
+$model = (Resolve-Path ../with-sensors/ytlab_castella_modules/urdf/castella.urdf).Path
+docker build -t vrchat-ros2:plugins .
+docker run --rm -it --name robot -v "${model}:/model.urdf:ro" -p 127.0.0.1:9001:9001/udp -p 127.0.0.1:9010:9010/udp vrchat-ros2:plugins bash -c 'source install/setup.bash && exec ros2 launch vrchat_ros2_examples robot.launch.py model_file:=/model.urdf osc_host:=host.docker.internal listen_host:=0.0.0.0'
+```
+
+姿勢またはRGB-Dを組み込んだ場合だけ[Spout](spout.md)を有効にし、別のPowerShellで同じ `$model` を設定します。送信元名は一覧から選びます。
+
+```powershell
+python -m pip install SpoutGL==0.1.2
+python tools/shader_stream.py --list-spout
+python tools/shader_stream.py --spout VRCSender1 --urdf "$model" --publish 9010
+```
+
+## 引き継ぐ設定と制約
+
+| Gazebo側の宣言 | Hybrid版での扱い |
+| --- | --- |
+| `gz::sim::systems::DiffDrive` | 前後と旋回。`topic` と `odom_topic` を継承。横速度を含む指令は拒否。車輪半径や間隔、トルクは使いません。 |
+| `VelocityControl` | `topic` を継承。平面上の前後・左右・旋回を積分。 |
+| `OdometryPublisher` | `odom_topic` を継承。積分値を配信。TFは `odom → base_footprint` 固定。 |
+| `PosePublisher` または `--pose` | Spoutで観測した機体の平面姿勢と高さを `/vrchat/pose` に配信。全リンクの真値は取得しません。 |
+| `--lidar 名前` | `lidar` または平面の `gpu_lidar` 1台の取付リンクと `topic` を継承。VRCRaycastはワールドに対して±90°、19方向、0.02〜5 m。変化時のOSC出力を使用。 |
+| `--rgbd 名前` | `rgbd_camera` 1台の取付リンク、水平画角、トピック接頭辞を継承。80×60は維持、ほかは160×120。クリップ範囲は0.05〜8 mとの共通部分。アスペクト比が変わると垂直画角も変わります。姿勢も有効。 |
+
+システム名は `gz::sim::systems::` または `ignition::gazebo::systems::` から始まる完全名で指定します。未対応のプラグインは変換時に表示して除外します。対応する走行宣言がない機体は従来どおり差動走行で、`--drive omni` も指定できます。競合する走行指定はエラーです。既定トピックは `cmd_vel`（TwistStamped）、`odom`、`scan`、`vrchat/camera` です。Gazeboのメッセージ型、更新周期、共分散設定は引き継ぎません。
+
+センサーは名前で明示的に選び、姿勢は固定ジョイントで指定します。`sensor/pose` や多層LiDARは非対応です。カステラちゃんの例では `/model/castella/cmd_vel`、`/model/castella/odometry`、`/lrf_1/scan`、`/camera_2/depth/image_raw`、`/camera_2/points` などを使います。前方監視は自動起動しません。従来の `sync.launch.py` や `castella.launch.py` は同時起動しないでください。
+
+Burgerとカステラちゃんの出力でUnityのシーン再読込と[ROS 2の模擬通信](../tests/ros_plugins.py)を確認しました。Gazeboでの走行とセンサー付きHybrid版のVRChat内計測は未検証です。
 
 [全体設計](architecture.md)で分けた走行・状態配信・観測を、機体ごとに選べるようにします。ここでのプラグイン名は機能の設計名です。現在、ROS 2の `pluginlib` でロードする自作クラスは [`vrchat_ros2_control/VRChatSystem`](../ros2/vrchat_ros2_control/vrchat_system.xml) です。
 
@@ -13,7 +61,7 @@
 | `OdometryPublisher` | 運動状態から `Odometry` と動的TFを配信する | diffbotではコントローラーが担当。全方位台車では `velocity_control` ノードが担当。 |
 | `PosePublisher` | VRChatで観測した機体の位置・姿勢を時刻とともに配信する | [シェーダーの観測を配信](pose_publisher.md)。Contactは[比較実験用](pose_trial.md)。 |
 | `JointStatePublisher` | 可動関節の状態を配信する | diffbotでは `joint_state_broadcaster` を利用中。 |
-| `Sensors` | 取付リンクと計測方式を対応付け、観測をROS 2に渡す | 19方向の距離変換を実装済み。[機体RGB-D](camera_trial.md)は同じ画面から取得するため、実験用のPosePublisherと受信処理を共用。汎用の選択機能は未実装。 |
+| `Sensors` | 取付リンクと計測方式を対応付け、観測をROS 2に渡す | Hybrid版では距離計と[機体RGB-D](camera_trial.md)をそれぞれ名前で選択。 |
 
 センサーの型は [SDFormat](https://sdformat.org/spec/1.12/sensor/) を参考にします。例えば2D距離計の型は `lidar` とし、計測手段に `VRCRaycast` を選びます。`gpu_lidar` と同等の走査密度や更新周期を仮定しません。`camera`、`depth_camera`、`rgbd_camera` の検証内容は[センサー設計](sensors.md)にまとめています。
 
@@ -42,7 +90,7 @@
 
 [車輪の仮想ハードウェア](../ros2/vrchat_ros2_control/src/vrchat_system.cpp)は指令角速度をそのまま車輪の角速度として返し、周期ごとに車輪角度を積分します。コントローラーはその角度から車体のオドメトリを計算します。[現在の設定](../ros2/vrchat_ros2_examples/config/controllers.yaml)は車輪半径0.08 m、車輪間隔0.36 m、指令タイムアウト0.5秒です。通信やスキャン処理がこの計算を待たせないようにします。
 
-### 全方位移動の案
+### 全方位移動
 
 カステラちゃんでは機体座標の `linear.x`（前）、`linear.y`（左）、`angular.z`（反時計回り）を使います。姿勢 `θ` は `odom` から見た機体のヨー角です。速度の単位はm/s、角速度はrad/sです。
 
@@ -58,9 +106,4 @@ dθ/dt = ωz
 
 1. **共通の機体記述**にリンク、関節、単位、車輪寸法、センサーの取付姿勢を置きます。
 2. **起動先ごとの設定**で運動モデルとセンサー実装を選びます。現行の [diffbot.urdf.xacro](../ros2/vrchat_ros2_examples/urdf/diffbot.urdf.xacro) は `backend:=vrchat` と `backend:=gazebo` でハードウェア名だけを切り替えます。Gazebo側の確認範囲はURDFの生成と構文検査までです。
-3. **Unity Editor**には展開済みのURDFを渡します。[現在のインポーター](../unity/VRChatROS2/Editor/Urdf.cs)は `base_link` を根とし、`laser_link` を含む木構造を読み込みます。外観はbox、sphere、cylinderに対応します。車軸高0.08 m、Ray数、FXの移動範囲にもサンプル固有の値があります。
-4. **汎用化時**には任意の根リンク、メッシュとスケール、地面からの高さ、センサー別の取付リンクを扱います。同じ設定からUnityの計測方向とROS 2の配列順・フレームを生成し、二重管理を減らします。
-
-現段階では上記の責務に合わせてパッケージを増やす必要はありません。既存の `control`、`bridge`、`plugins`、`examples` とEditor拡張を使い、計測実験の結果から共通部分を切り出します。動的ロード方式や設定ファイルの書式は未決定です。
-
 [センサーの検証方法](sensors.md) · [開発計画](roadmap.md) · [README](../README.md)

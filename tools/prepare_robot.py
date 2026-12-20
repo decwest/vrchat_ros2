@@ -1,12 +1,16 @@
-"""Prepare an expanded, sensor-free mesh URDF for the VRChat Hybrid importer."""
+"""Prepare a mesh URDF and Gazebo system profile for the VRChat Hybrid importer."""
 import argparse
 from collections import Counter
 import math
 from pathlib import Path
 import re
 import shutil
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ros2/vrchat_ros2_plugins"))
+from vrchat_ros2_plugins.profile import configure
 
 
 def asset_path(package, uri):
@@ -22,10 +26,20 @@ def asset_path(package, uri):
     return path
 
 
-def read_robot(file, expand):
+def read_robot(file, expand, mappings=None):
     if expand:
         import xacro
-        robot = ET.fromstring(xacro.process_file(str(file)).toxml())
+        # Resolve direct self-includes even on Windows without an ament index.
+        xacro.init_stacks(str(file))
+        doc = xacro.parse(file.read_text(encoding="utf-8-sig"))
+        package = file.parent.parent
+        prefix = f"$(find {package.name})/"
+        for include in doc.getElementsByTagName("xacro:include"):
+            path = include.getAttribute("filename")
+            if path.startswith(prefix):
+                include.setAttribute("filename", "../" + path[len(prefix):])
+        xacro.process_doc(doc, mappings=dict(mappings or {}))
+        robot = ET.fromstring(doc.toxml())
     else:
         robot = ET.parse(file).getroot()
     if robot.tag != "robot" or any("xacro" in e.tag for e in robot.iter()):
@@ -48,9 +62,7 @@ def read_robot(file, expand):
         if link in seen or link != "base_footprint":
             raise ValueError("Expected one tree rooted at base_footprint")
     for node in list(robot):
-        if node.tag not in ("material", "link", "joint"):
-            robot.remove(node)
-        elif node.tag == "link":
+        if node.tag == "link":
             for elem in list(node):
                 if elem.tag != "visual":
                     node.remove(elem)
@@ -72,19 +84,26 @@ def allocate(counts, uses, budget):
     return {p: min(n, floor[p] + int(remaining * weights[p] / total)) for p, n in counts.items()}
 
 
-def prepare(file, output, name, menu, drive, expand=False, budget=30000):
+def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
+            lidar=None, rgbd=None, pose=False, xacro_arg=()):
     file = file.resolve()
     package = file.parent.parent
     if file.parent.name != "urdf" or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
         raise ValueError("Expected PACKAGE/urdf/FILE and a lowercase ROS model name")
-    if not menu.strip() or drive not in ("omni", "differential") or not 1 <= budget <= 30000:
+    if not menu.strip() or drive not in (None, "omni", "differential") or not 1 <= budget <= 30000:
         raise ValueError("Check menu label, drive and triangle budget")
     dest = output.resolve() / package.name
     if dest.exists() or dest.is_relative_to(package):
         raise ValueError("Choose a new destination outside the input package")
-    robot = read_robot(file, expand)
+    mappings = {}
+    for assignment in xacro_arg:
+        key, sep, value = assignment.partition(":=")
+        if not expand or not sep or not key or key in mappings:
+            raise ValueError("Use --xacro with unique --xacro-arg name:=value assignments")
+        mappings[key] = value
+    robot = read_robot(file, expand, mappings)
     robot.set("name", name)
-    ET.SubElement(robot, "vrchat", menu=menu, drive=drive)
+    configure(robot, menu, drive, lidar, rgbd, pose)
     uses, counts, scales = Counter(), {}, {}
     copies = set()
     for texture in robot.findall(".//material/texture"):
@@ -152,7 +171,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--name", required=True)
     parser.add_argument("--menu", required=True)
-    parser.add_argument("--drive", choices=("differential", "omni"), default="differential")
+    parser.add_argument("--drive", choices=("differential", "omni"), help="Fallback if no motion system")
+    parser.add_argument("--lidar", help="Name of a planar lidar or gpu_lidar")
+    parser.add_argument("--rgbd", help="Name of an rgbd_camera to adapt for Spout")
+    parser.add_argument("--pose", action="store_true", help="Include Spout pose even without RGB-D")
     parser.add_argument("--xacro", dest="expand", action="store_true", help="Expand a trusted Xacro input")
+    parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
     parser.add_argument("--budget", type=int, default=30000)
     prepare(**vars(parser.parse_args()))

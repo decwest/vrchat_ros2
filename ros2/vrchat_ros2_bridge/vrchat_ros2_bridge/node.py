@@ -28,10 +28,11 @@ class Bridge(Node):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((bind, listen))
         self.sock.setblocking(False)
-        self.pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
+        if self.declare_parameter("enable_scan", True).value:
+            self.pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
+            self.create_timer(0.02, self.poll)
         self.create_subscription(Odometry, "diff_drive_controller/odom",
                                  self.on_pose, qos_profile_sensor_data)
-        self.create_timer(0.02, self.poll)
         self.locked = False
         self.in_bounds = False
         self.get_logger().info(f"OSC -> {self.target}, listening on {bind}:{listen}")

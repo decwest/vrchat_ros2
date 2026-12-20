@@ -31,6 +31,18 @@ def panel():
 
 
 class SpoutTests(unittest.TestCase):
+    def test_pose_profile_reads_only_marker(self):
+        args = SimpleNamespace(camera=False, spout="sender", publish=9010, seconds=2)
+        reader, sock = Mock(), Mock()
+        sample = Observation(10, Pose(0, 0, 0), 0.08)
+        reader.grab.return_value = ("ok", bytes(128 * 32 * 4))
+        with patch.object(shader_stream, "decode_grid", return_value=sample), \
+                patch.object(shader_stream.time, "perf_counter", side_effect=range(4)), \
+                patch.object(shader_stream.time, "sleep"), patch("builtins.print"):
+            shader_stream.stream(args, reader, sock, None)
+        reader.grab.assert_called_once_with(128, 32)
+        self.assertEqual(unpack(sock.sendto.call_args.args[0]), (sample, b"", b""))
+
     def test_sender_loss_resize_and_crop(self):
         reader = SpoutReader("wanted")
         reader.receiver = r = Mock()

@@ -40,6 +40,21 @@ class RobotPreparationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.file, self.output, "test", "Test", "omni")
 
+    def test_local_xacro(self):
+        wrapper = self.file.with_name("demo.urdf.xacro")
+        wrapper.write_text("""<robot xmlns:xacro="http://ros.org/wiki/xacro" name="demo">
+            <xacro:include filename="$(find demo)/urdf/source.urdf"/>
+            <xacro:arg name="drive_topic" default="cmd_vel"/>
+            <gazebo><plugin name="gz::sim::systems::VelocityControl">
+              <topic>$(arg drive_topic)</topic>
+            </plugin></gazebo>
+        </robot>""")
+        path = prepare(wrapper, self.output, "demo", "Demo", expand=True,
+                       xacro_arg=["drive_topic:=/test/cmd_vel"])
+        profile = ET.parse(path).find("vrchat")
+        self.assertEqual(profile.get("command"), "/test/cmd_vel")
+        self.assertEqual(profile.get("drive"), "omni")
+
     def test_paths(self):
         for uri in ("../bad", "package://demo/../bad", "package://other/a.png",
                     "package://demo/C:/bad", "package://demo//bad"):

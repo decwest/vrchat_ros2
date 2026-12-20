@@ -1,0 +1,158 @@
+"""Translate a subset of Gazebo Sim declarations into a rigid avatar profile."""
+from dataclasses import dataclass
+import re
+import xml.etree.ElementTree as ET
+
+from .model import camera_from_urdf
+
+
+DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni"}
+OPTICAL = "vrchat_camera_optical_frame"
+CAMERA_TOPICS = ("color/image_raw", "depth/image_raw", "color/camera_info",
+                 "depth/camera_info", "points", "front_points")
+
+
+@dataclass(frozen=True)
+class Profile:
+    drive: str
+    command: str
+    odom: str
+    laser: str
+    scan: str
+    pose: bool
+    camera: str
+
+
+def read_profile(robot):
+    """Read the prepared URDF, including the original sensor-free Hybrid format."""
+    p = robot.find("vrchat")
+    if p is None or p.get("drive") not in DRIVES.values() or len(robot.findall("vrchat")) != 1:
+        raise ValueError("Expected one prepared Hybrid profile from prepare_robot.py")
+    links = {link.get("name") for link in robot.findall("link")}
+    laser = p.get("laser", "")
+    if "base_footprint" not in links or (laser and laser not in links):
+        raise ValueError("Unknown base or laser mount")
+    camera = p.get("camera", "")
+    pose = p.get("pose") == "spout"
+    if camera:
+        if not pose or OPTICAL not in links:
+            raise ValueError("Expected Spout and an optical frame")
+        camera_from_urdf(ET.tostring(robot))
+    command, odom, scan = p.get("command", "cmd_vel"), p.get("odom", "odom"), p.get("scan", "scan")
+    topics = [command, odom] + ([scan] if laser else []) + ([camera] if camera else [])
+    for topic in topics:
+        if not re.fullmatch(r"/?[A-Za-z_][A-Za-z_0-9]*(/[A-Za-z_][A-Za-z_0-9]*)*", topic) or "__" in topic:
+            raise ValueError(f"Unsupported ROS topic: {topic!r}")
+    active = [command, odom, "tf", "tf_static", "robot_description"]
+    if laser:
+        active.append(scan)
+    if pose:
+        active.append("vrchat/pose")
+    if camera:
+        active.extend(camera + "/" + suffix for suffix in CAMERA_TOPICS)
+    if len({s.lstrip("/") for s in active}) != len(active):
+        raise ValueError("Duplicate robot topics")
+    return Profile(p.get("drive"), command, odom, laser, scan, pose, camera)
+
+
+def _sensor(robot, name, kinds):
+    found = [(g.get("reference"), s) for g in robot.findall("gazebo")
+             for s in g.findall("sensor") if s.get("name") == name and s.get("type") in kinds]
+    if len(found) != 1:
+        raise ValueError(f"Expected one {kinds} sensor named {name!r}")
+    link, sensor = found[0]
+    if link not in {e.get("name") for e in robot.findall("link")} or sensor.find("pose") is not None:
+        raise ValueError(f"Mount {name} via a URDF link, without sensor/pose")
+    return link, sensor
+
+
+def _camera(robot, link, sensor):
+    # Rebuild only fields the Unity camera implements. Keep the source file intact.
+    if any(e.get("name") in (OPTICAL, OPTICAL + "_mount") for e in robot):
+        raise ValueError("Reserved VRChat optical frame or joint already exists")
+    ET.SubElement(robot, "link", name=OPTICAL)
+    joint = ET.SubElement(robot, "joint", name=OPTICAL + "_mount", type="fixed")
+    ET.SubElement(joint, "parent", link=link)
+    ET.SubElement(joint, "child", link=OPTICAL)
+    ET.SubElement(joint, "origin", xyz="0 0 0", rpy="-1.5707963267948966 0 -1.5707963267948966")
+    g = ET.SubElement(robot, "gazebo", reference=link)
+    dest = ET.SubElement(g, "sensor", name=sensor.get("name"), type="rgbd_camera")
+    camera = ET.SubElement(dest, "camera")
+    ET.SubElement(camera, "horizontal_fov").text = sensor.findtext("camera/horizontal_fov")
+    original = tuple(sensor.findtext("camera/image/" + k) for k in ("width", "height"))
+    size = original if original == ("80", "60") else ("160", "120")
+    image = ET.SubElement(camera, "image")
+    for key, value in zip(("width", "height"), size):
+        ET.SubElement(image, key).text = value
+    near = float(sensor.findtext("camera/clip/near", "nan"))
+    far = float(sensor.findtext("camera/clip/far", "nan"))
+    if not 0 < near < far < float("inf"):
+        raise ValueError("Invalid RGB-D clipping planes")
+    clip = ET.SubElement(camera, "clip")
+    ET.SubElement(clip, "near").text = str(max(near, .05))
+    ET.SubElement(clip, "far").text = str(min(far, 8.))
+    print(f"RGB-D {original} -> {size}, clip {clip.findtext('near')}..{clip.findtext('far')} m")
+
+
+def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
+    """Replace simulator extensions on an in-memory copy, before mesh simplification."""
+    systems = {}
+    for plugin in robot.findall("gazebo/plugin"):
+        name = plugin.get("name", "")
+        system = name.split("::")[-1]
+        if (name not in ("gz::sim::systems::" + system, "ignition::gazebo::systems::" + system)
+                or system not in (*DRIVES, "OdometryPublisher", "PosePublisher")):
+            print(f"Ignoring simulator plugin {name!r}")
+            continue
+        if system in systems:
+            raise ValueError(f"Duplicate {system}")
+        systems[system] = plugin
+    motion = [key for key in systems if key in DRIVES]
+    if len(motion) > 1:
+        raise ValueError("Select one Gazebo motion system in Xacro")
+    inferred = DRIVES[motion[0]] if motion else None
+    if inferred and drive and inferred != drive:
+        raise ValueError("--drive conflicts with Gazebo motion system")
+    if not inferred and not drive:
+        print("No supported Gazebo motion system. Defaulting to differential.")
+    if robot.find("vrchat") is not None:
+        raise ValueError("Use the original URDF, not a prepared profile")
+    p = ET.SubElement(robot, "vrchat", menu=menu, drive=drive or inferred or "differential")
+
+    def topic(key, element, field):
+        value = element.findtext(field)
+        if value is not None:
+            value = value.strip()
+            if not value:
+                raise ValueError(f"Empty {field}")
+            if key in p.attrib and p.get(key) != value:
+                raise ValueError(f"Conflicting {field}")
+            p.set(key, value)
+
+    if motion:
+        topic("command", systems[motion[0]], "topic")
+        if motion[0] == "DiffDrive":
+            topic("odom", systems["DiffDrive"], "odom_topic")
+    if "OdometryPublisher" in systems:
+        topic("odom", systems["OdometryPublisher"], "odom_topic")
+    if lidar:
+        mount, sensor = _sensor(robot, lidar, ("lidar", "gpu_lidar"))
+        if any(int(sensor.findtext(tag + "/scan/vertical/samples", "1")) != 1
+               for tag in ("lidar", "ray")):
+            raise ValueError("Only planar lidar is supported")
+        p.set("laser", mount)
+        topic("scan", sensor, "topic")
+        print(f"{lidar} -> 19 world rays, +/-90 degrees, 0.02..5 m")
+    if pose or rgbd or "PosePublisher" in systems:
+        p.set("pose", "spout")
+    if rgbd:
+        mount, sensor = _sensor(robot, rgbd, ("rgbd_camera",))
+        topic("camera", sensor, "topic")
+        if "camera" not in p.attrib:
+            p.set("camera", "vrchat/camera")
+    for node in list(robot):
+        if node.tag not in ("link", "joint", "material", "vrchat"):
+            robot.remove(node)
+    if rgbd:
+        _camera(robot, mount, sensor)
+    print(read_profile(robot))

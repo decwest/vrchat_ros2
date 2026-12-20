@@ -1,6 +1,7 @@
 """Build the Burger sample from pinned ROBOTIS sources, without vendoring meshes."""
 import argparse
 import hashlib
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -25,6 +26,7 @@ FILES = {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--lidar", action="store_true", help="Install 19 local VRCRaycast beams")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "turtlebot3_description"
@@ -37,8 +39,10 @@ def main():
             dest = source / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
-        model = prepare(source / URDF, args.output, "turtlebot3_burger", "Burger",
-                        "differential", expand=True)
+        shared = Path(__file__).with_name("burger.urdf.xacro")
+        model = prepare(shutil.copyfile(shared, source / "urdf" / shared.name),
+                        args.output, "turtlebot3_burger", "Burger",
+                        expand=True, lidar="lds" if args.lidar else None)
         package = model.parent.parent
         (package / "LICENSE").write_bytes((source / "LICENSE").read_bytes())
         (package / "SOURCE.txt").write_text(

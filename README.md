@@ -22,7 +22,7 @@ PC VRでヘッドセットを着けたまま操作するには、[Pilot版のExp
 初期版は平面上の運動学モデルを使い、障害物による移動制限は行いません。GazeboやSteamVRを起動せずにデスクトップで開発できる構成を維持します。
 
 - [全体設計](docs/architecture.md) — 実験者とロボットの関係、データの流れ、座標系
-- [プラグイン](docs/plugins.md) — 現在の実装と、全方位移動や共通の機体記述に向けた設計
+- [Gazeboと共通のURDF/Xacroから走行・センサーを選ぶ](docs/plugins.md) — Burgerとカステラちゃんの変換例、UnityとROS 2の共通設定
 - [センサー](docs/sensors.md) — 距離の解釈、機体の位置・姿勢とRGB-Dの検証方法
 - [位置・姿勢の計測手順](docs/pose_trial.md) ・ [実際の走行と精度比較](docs/pose_results.md) — シェーダーによる描画姿勢、Contactによる相対姿勢、ROS 2のオドメトリを照合
 - [PosePublisherの設計と起動](docs/pose_publisher.md) ・ [RGB-Dの走行結果と再現手順](docs/camera_trial.md) — Windowsで読み取った姿勢と画像をDockerのROS 2へ配信

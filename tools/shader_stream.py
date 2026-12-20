@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import socket
 import time
+import xml.etree.ElementTree as ET
 
 from pose_trial import GridReader
 from vrchat_ros2_plugins.observation import newer, pack, packets
@@ -47,6 +48,11 @@ def stream(args, reader, sock, output):
                 break
             if args.camera:
                 status, sample, panel = read_panel(reader, scale)
+            elif getattr(args, "spout", None):
+                status, marker = reader.grab(128, 32)
+                sample = decode_grid(marker) if marker is not None else None
+                if marker is not None and sample is None:
+                    status = "invalid"
             else:
                 status, sample = reader.read()
             read_ns = time.time_ns()
@@ -110,16 +116,26 @@ def main():
         with SpoutGL.SpoutReceiver() as receiver:
             print(receiver.getSenderList())
         return
+    pose_only = False
     if args.urdf:
         if not args.spout or args.large:
             parser.error("--urdf requires --spout and replaces --large")
         from vrchat_ros2_plugins.model import camera_from_urdf
-        args.large = camera_from_urdf(args.urdf.read_bytes()).width == 160
+        xml = args.urdf.read_bytes()
+        root = ET.fromstring(xml)
+        if root.find("vrchat") is not None:
+            from vrchat_ros2_plugins.profile import read_profile
+            profile = read_profile(root)
+            if not profile.pose:
+                parser.error("This robot has no Spout probe")
+            pose_only = not profile.camera
+        if not pose_only:
+            args.large = camera_from_urdf(xml).width == 160
     if args.spout is not None:
         if not args.spout.strip():
             parser.error("provide a specific Spout sender name")
         from spout_reader import SpoutReader
-        args.camera = True
+        args.camera = not pose_only
         reader = SpoutReader(args.spout, args.invert)
         capture = reader.open()
     else:

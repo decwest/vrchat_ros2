@@ -115,11 +115,23 @@ namespace Decwest.VRChatROS2
                         if (string.IsNullOrWhiteSpace(label) || (drive != "omni" && drive != "differential"))
                             throw new FormatException("Invalid vrchat menu or drive profile.");
                         lateral = drive == "omni";
+                        if (hybrid)
+                        {
+                            measurePose = spout = (string)profile.Attribute("pose") == "spout";
+                            camera = profile.Attribute("camera") != null;
+                            if (camera && !spout) throw new FormatException("RGB-D requires Spout.");
+                            if (profile.Attribute("laser") != null)
+                            {
+                                rayCount = 19;
+                                if (original.GetComponentsInChildren<VRCRaycast>(true).Length + rayCount > 80)
+                                    throw new InvalidOperationException("Not enough room for 19 raycasts.");
+                            }
+                        }
                     }
                     else if (syncOnly && !links.ContainsKey("vrchat_camera_optical_frame"))
                         throw new FormatException("Use tools/prepare_robot.py or tools/prepare_castella.py.");
-                    spec = syncOnly ? null : Urdf.ReadCamera(robot, links, true, false);
-                    laser = syncOnly ? null : links["laser_link"];
+                    spec = castella || camera ? Urdf.ReadCamera(robot, links, true, false) : null;
+                    laser = rayCount == 0 ? null : links[castella ? "laser_link" : (string)profile.Attribute("laser")];
                     body = links["base_footprint"];
                     MeshPreview.AddVisuals(file, folder, robot, links);
                     if (syncOnly && profile != null) MeshPreview.BatchRigid(body, folder);
