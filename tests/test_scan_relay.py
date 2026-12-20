@@ -18,3 +18,11 @@ class RelayTest(unittest.TestCase):
         data = b'/avatar/change\0\0,s\0\0private\0'
         result, = filtered(data)
         self.assertEqual(list(messages(result)), [('/avatar/change', True)])
+
+    def test_session_feedback_is_opt_in(self):
+        for key in ("External", "Lock"):
+            data = packet(key, True)
+            self.assertFalse(list(filtered(data)))
+            self.assertEqual(list(filtered(data, feedback=True)), [data])
+        for data in (packet("X", .2), packet("External", 1.), packet("OSC", True)):
+            self.assertFalse(list(filtered(data, feedback=True)))

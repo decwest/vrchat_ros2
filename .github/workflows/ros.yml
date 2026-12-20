@@ -22,6 +22,8 @@ jobs:
       - run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_smoke.py && python3 tests/ros_observation.py && python3 tests/ros_model.py && python3 tests/ros_omni.py'
       - name: Check shared Gazebo profile and sensor routing
         run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_plugins.py'
+      - name: Exercise simulation services, feedback failures and recovery
+        run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_lifecycle.py'
       - name: Check both sensor-free routes and OSC release
         run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_sync.py'
       - name: Check Nav2 front monitor on Lyrical

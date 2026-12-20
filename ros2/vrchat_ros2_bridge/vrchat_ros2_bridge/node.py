@@ -14,9 +14,10 @@ from vrchat_ros2_bridge.osc import packet, pose_packets, receive
 from vrchat_ros2_plugins import scan
 
 
-class Bridge(Node):
-    def __init__(self):
-        super().__init__("vrchat_osc_bridge")
+class AvatarLink:
+    """Shared UDP transport for legacy odometry input and managed simulation."""
+
+    def open_link(self):
         host = self.declare_parameter("osc_host", "127.0.0.1").value
         port = self.declare_parameter("osc_port", 9000).value
         bind = self.declare_parameter("listen_host", "127.0.0.1").value
@@ -28,11 +29,9 @@ class Bridge(Node):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((bind, listen))
         self.sock.setblocking(False)
+        self.scan_pub = None
         if self.declare_parameter("enable_scan", True).value:
-            self.pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
-            self.create_timer(0.02, self.poll)
-        self.create_subscription(Odometry, "diff_drive_controller/odom",
-                                 self.on_pose, qos_profile_sensor_data)
+            self.scan_pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
         self.locked = False
         self.in_bounds = False
         self.get_logger().info(f"OSC -> {self.target}, listening on {bind}:{listen}")
@@ -55,8 +54,11 @@ class Bridge(Node):
     def poll(self):
         now = time.monotonic()
         receive(self.sock, self.rays, now)
+        self.publish_scan(now)
+
+    def publish_scan(self, now):
         ranges = self.rays.take(now)
-        if ranges is None or not self.in_bounds:
+        if ranges is None or not self.in_bounds or self.scan_pub is None:
             return
         msg = LaserScan()
         msg.header.stamp = self.get_clock().now().to_msg()
@@ -67,7 +69,7 @@ class Bridge(Node):
         msg.range_min = scan.MIN_RANGE
         msg.range_max = scan.MAX_RANGE
         msg.ranges = ranges
-        self.pub.publish(msg)
+        self.scan_pub.publish(msg)
 
     def close(self):
         try:
@@ -76,6 +78,16 @@ class Bridge(Node):
         finally:
             self.sock.close()
             self.destroy_node()
+
+
+class Bridge(AvatarLink, Node):
+    def __init__(self):
+        super().__init__("vrchat_osc_bridge")
+        self.open_link()
+        if self.scan_pub is not None:
+            self.create_timer(.02, self.poll)
+        self.create_subscription(Odometry, "diff_drive_controller/odom",
+                                 self.on_pose, qos_profile_sensor_data)
 
 
 def main():

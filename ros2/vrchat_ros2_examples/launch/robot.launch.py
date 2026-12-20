@@ -25,18 +25,30 @@ def setup(context):
                 joint.remove(element)
     xml = ParameterValue(ET.tostring(robot, encoding="unicode"), value_type=str)
     bridge = "vrchat_ros2_bridge"
+    managed = arg("managed") == "true"
+    motion = [("cmd_vel", p.command), ("odom", p.odom)]
+    link = {"osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
+            "listen_host": arg("listen_host"), "compensate_yaw": True,
+            "listen_port": int(arg("listen_port")) if p.laser or managed else 0,
+            "enable_scan": bool(p.laser), "scan_frame": p.laser or "laser_link"}
     nodes = [
         Node(package="robot_state_publisher", executable="robot_state_publisher",
              parameters=[{"robot_description": xml}]),
-        Node(package=bridge, executable="velocity_control", parameters=[{"drive": p.drive}],
-             remappings=[("cmd_vel", p.command), ("odom", p.odom)]),
-        Node(package=bridge, executable="osc_bridge",
-             remappings=[("diff_drive_controller/odom", p.odom), ("scan", p.scan)],
-             parameters=[{"osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
-                          "listen_host": arg("listen_host"), "compensate_yaw": True,
-                          "listen_port": int(arg("listen_port")) if p.laser else 0,
-                          "enable_scan": bool(p.laser), "scan_frame": p.laser or "laser_link"}]),
     ]
+    if managed:
+        remaps = motion + [("scan", p.scan)]
+        if p.camera:
+            remaps.append(("vrchat/camera/depth/image_raw", p.camera + "/depth/image_raw"))
+        nodes.append(Node(package=bridge, executable="simulation", name="vrchat_simulation",
+                          parameters=[link, {"drive": p.drive, "require_pose": p.pose,
+                                             "require_camera": bool(p.camera)}], remappings=remaps))
+    else:
+        nodes.extend([
+            Node(package=bridge, executable="velocity_control",
+                 parameters=[{"drive": p.drive}], remappings=motion),
+            Node(package=bridge, executable="osc_bridge", parameters=[link],
+                 remappings=[("diff_drive_controller/odom", p.odom), ("scan", p.scan)]),
+        ])
     if p.pose:
         params = {"listen_host": arg("listen_host"), "listen_port": int(arg("pose_port")),
                   "enable_camera": bool(p.camera)}
@@ -53,6 +65,7 @@ def setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("model_file"),
+        DeclareLaunchArgument("managed", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("osc_host", default_value="127.0.0.1"),
         DeclareLaunchArgument("osc_port", default_value="9000"),
         DeclareLaunchArgument("listen_host", default_value="127.0.0.1"),

@@ -51,6 +51,7 @@ class Controller(Node):
         tf.transform.translation.x, tf.transform.translation.y = x, y
         tf.transform.rotation = pose.orientation
         self.tf.sendTransform(tf)
+        return odom
 
 
 def main():

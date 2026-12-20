@@ -1,0 +1,101 @@
+"""Feedback and state transitions for a single Hybrid robot. Times are monotonic."""
+import math
+from enum import IntEnum
+
+from .pose import Pose
+from .velocity import STOP
+
+
+class State(IntEnum):
+    STOPPED = 0
+    PLAYING = 1
+    PAUSED = 2
+
+
+class Session:
+    def __init__(self, control, *, pose=False, camera=False, timeout=1., grace=.5):
+        if not all(math.isfinite(x) and x > 0 for x in (timeout, grace)):
+            raise ValueError("Feedback timeout and tracking grace must be positive")
+        self.control = control
+        self.pose_required = pose or camera
+        self.camera = camera
+        self.timeout = timeout
+        self.grace = grace
+        self.state = State.STOPPED
+        self.fault = ""
+        self.clear_feedback()
+
+    def clear_feedback(self):
+        self.external = False
+        self.lock_at = self.pose_at = self.depth_at = -math.inf
+        self.origin = self.observed = None
+        self.mismatch_since = None
+        self.center = False
+
+    def pause(self, now, fault=""):
+        self.control.advance(now)
+        self.control.velocity = STOP
+        self.control.expires = now
+        self.state = State.PAUSED
+        self.fault = fault
+
+    def reset(self, now):
+        self.pause(now)
+        self.control.pose = Pose(*STOP)
+        # Retain the original world reference. A reset must be observed at that origin.
+        self.pose_at = self.depth_at = -math.inf
+        self.observed = self.mismatch_since = None
+        self.center = False
+
+    def stop(self, now, reason=""):
+        self.reset(now)
+        self.clear_feedback()
+        self.state = State.STOPPED
+        self.fault = reason
+
+    def observe(self, now, pose):
+        if not self.external or now - self.lock_at > self.timeout:
+            return
+        if not all(map(math.isfinite, pose)):
+            return
+        if self.origin is None:
+            self.origin = pose
+        self.observed = pose.relative_to(self.origin)
+        self.pose_at = now
+        diff = self.observed.relative_to(self.control.pose)
+        if math.hypot(diff.x, diff.y) > .15 or abs(diff.yaw) > math.radians(15):
+            if self.mismatch_since is None:
+                self.mismatch_since = now
+        else:
+            self.mismatch_since = None
+
+    def issue(self, now):
+        if self.state == State.STOPPED:
+            return "stopped"
+        if not self.external:
+            return "waiting for VRCROS_External"
+        if now - self.lock_at > self.timeout:
+            return "missing Lock echo"
+        if self.pose_required and now - self.pose_at > self.timeout:
+            return "missing Spout pose"
+        if self.camera and now - self.depth_at > self.timeout:
+            return "missing valid RGB-D"
+        if self.mismatch_since is not None and (
+                self.state != State.PLAYING or now - self.mismatch_since >= self.grace):
+            return "observed pose differs from odometry"
+        return ""
+
+    def play(self, now):
+        reason = self.issue(now)
+        if reason:
+            return reason
+        self.pause(now)
+        self.state = State.PLAYING
+        return ""
+
+    def check(self, now):
+        if self.state == State.PLAYING:
+            reason = self.issue(now)
+            if reason:
+                self.pause(now, reason)
+        return self.state == State.PLAYING

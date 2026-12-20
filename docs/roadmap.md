@@ -24,7 +24,7 @@
 
 **Phase 6**　ツクヨミで[カステラちゃんのStandalone走行を複数参加者で確認](sync.md)しました。位置の一致と途中入室時の見え方の定量評価は未実施です。
 
-**Phase 7**　[メッシュURDFからHybrid版を生成する手順](mesh_robots.md)をTurtleBot3 Burger、WHILL CR2、カステラちゃんで共通化しました。[Gazebo用Xacroの走行方式、トピック、選択した距離計・RGB-Dの取り込みとVRChat走行](plugins.md)をBurgerとカステラちゃんで確認しました。次は外部制御とセンサーの起動確認、第三者による再現、実験の開始・停止・リセットと公開準備です。
+**Phase 7**　[メッシュURDFからHybrid版を生成する手順](mesh_robots.md)をTurtleBot3 Burger、WHILL CR2、カステラちゃんで共通化しました。[Gazebo用Xacroの走行方式、トピック、選択した距離計・RGB-Dの取り込みとVRChat走行](plugins.md)をBurgerとカステラちゃんで確認しました。[管理モード](lifecycle.md)で外部制御・センサーの監視と実験の開始・一時停止・停止・リセットに対応しました。次は第三者による再現と公開準備です。
 
 ## 次に検証すること
 

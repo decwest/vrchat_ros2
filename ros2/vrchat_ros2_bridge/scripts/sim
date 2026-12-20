@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Convenience client for standard simulation services."""
+import argparse
+import time
+
+import rclpy
+from diagnostic_msgs.msg import DiagnosticArray
+from simulation_interfaces.msg import Result, SimulationState
+from simulation_interfaces.srv import GetSimulationState, ResetSimulation, SetSimulationState
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status"])
+    args = parser.parse_args()
+    rclpy.init(args=[])
+    n = rclpy.create_node("vrchat_sim_client")
+    reports = []
+
+    def receive(msg):
+        reports.extend(d for d in msg.status if d.name == "vrchat_ros2/session")
+
+    n.create_subscription(DiagnosticArray, "/diagnostics", receive, 1)
+
+    def call(service, name, request):
+        client = n.create_client(service, "/gzserver/" + name)
+        try:
+            if not client.wait_for_service(timeout_sec=3.):
+                raise SystemExit("Simulation unavailable. Launch robot.launch.py managed:=true")
+            future = client.call_async(request)
+            rclpy.spin_until_future_complete(n, future, timeout_sec=3.)
+            if not future.done():
+                raise SystemExit("Service timeout")
+            return future.result()
+        finally:
+            n.destroy_client(client)
+
+    def get():
+        response = call(GetSimulationState, "get_simulation_state", GetSimulationState.Request())
+        if response.result.result != Result.RESULT_OK:
+            raise SystemExit(response.result.error_message)
+        return response.state.state
+
+    def transition(target):
+        req = SetSimulationState.Request()
+        req.state.state = target
+        response = call(SetSimulationState, "set_simulation_state", req)
+        if response.result.result not in (Result.RESULT_OK, response.ALREADY_IN_TARGET_STATE):
+            raise SystemExit(response.result.error_message or "Transition failed")
+
+    try:
+        if args.action == "reset":
+            response = call(ResetSimulation, "reset_simulation", ResetSimulation.Request())
+            if response.result.result != Result.RESULT_OK:
+                raise SystemExit(response.result.error_message)
+        elif args.action == "play":
+            if get() == SimulationState.STATE_STOPPED:
+                transition(SimulationState.STATE_PAUSED)
+                reports.clear()
+                deadline = time.monotonic() + 5.
+                while time.monotonic() < deadline:
+                    rclpy.spin_once(n, timeout_sec=.1)
+                    if reports and any(k.key == "ready" and k.value == "True" for k in reports[-1].values):
+                        break
+            transition(SimulationState.STATE_PLAYING)
+        elif args.action == "pause":
+            transition(SimulationState.STATE_PAUSED)
+        elif args.action == "stop":
+            transition(SimulationState.STATE_STOPPED)
+        print({0: "STOPPED", 1: "PLAYING", 2: "PAUSED"}.get(get(), "UNKNOWN"))
+        if args.action == "status":
+            end = time.monotonic() + 1.
+            while not reports and time.monotonic() < end:
+                rclpy.spin_once(n, timeout_sec=.1)
+            if reports:
+                print(reports[-1].message)
+                for item in reports[-1].values:
+                    print(item.key, item.value)
+    finally:
+        n.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()
