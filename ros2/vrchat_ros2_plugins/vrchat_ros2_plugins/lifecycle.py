@@ -1,9 +1,17 @@
 """Feedback and state transitions for a single Hybrid robot. Times are monotonic."""
 import math
+import re
 from enum import IntEnum
 
 from .pose import Pose
 from .velocity import STOP
+
+
+def service_prefix(namespace):
+    value = namespace.strip("/")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*)*", value):
+        raise ValueError("Expected a ROS service namespace such as /vrchat")
+    return "/" + value + "/"
 
 
 class State(IntEnum):

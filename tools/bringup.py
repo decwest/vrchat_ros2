@@ -1,0 +1,122 @@
+"""Start one Windows + Docker Desktop session. Ctrl+C releases the robot."""
+import argparse
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from scan_relay import relay
+
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS.parent / "ros2/vrchat_ros2_plugins"))
+from vrchat_ros2_plugins.lifecycle import service_prefix
+from vrchat_ros2_plugins.profile import read_profile
+
+
+def commands(model, profile, image, name, namespace, spout):
+    """Use a fixed in-container path and pass all user values as individual arguments."""
+    if not image or image.startswith("-"):
+        raise ValueError("Specify a local Docker image")
+    flags = ["--init", "--stop-signal", "SIGINT", "--name", name,
+             "-v", f"{model}:/model.urdf:ro", "-p", "127.0.0.1:19001:9001/udp"]
+    reader = None
+    if profile.pose:
+        if not spout.strip():
+            raise ValueError("Select a Spout sender")
+        flags.extend(["-p", "127.0.0.1:9010:9010/udp"])
+        reader = [sys.executable, "-u", str(TOOLS / "shader_stream.py"), "--urdf", str(model),
+                  "--spout", spout, "--publish", "9010"]
+    launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
+              "model_file:=/model.urdf", "osc_host:=host.docker.internal", "listen_host:=0.0.0.0",
+              "service_namespace:=" + service_prefix(namespace).rstrip("/")]
+    create = ["docker", "create", "--pull=never", *flags, image, "bash", "-c",
+              'source /ws/install/setup.bash && exec "$@"', "bringup", *launch]
+    return create, reader
+
+
+def run(args):
+    model = args.model.resolve(strict=True)
+    profile = read_profile(ET.parse(model).getroot())
+    create, reader = commands(model, profile, args.image, args.name, args.namespace, args.spout)
+    print(f"{model.name} ({profile.drive}), OSC relay 9001 -> 19001, "
+          f"Spout: {args.spout if reader else 'off'}", flush=True)
+    if args.dry_run:
+        for cmd in (reader, create):
+            if cmd:
+                print(subprocess.list2cmdline(cmd))
+        return 0
+    if reader:
+        if sys.platform != "win32":
+            raise RuntimeError("Run bringup.py in Windows Python for Spout")
+        import SpoutGL
+        if profile.camera:
+            import numpy
+        with SpoutGL.SpoutReceiver() as receiver:
+            if args.spout not in receiver.getSenderList():
+                print(f"Waiting for {args.spout}. Enable Spout Stream in VRChat.", flush=True)
+
+    # Bind before requesting control. A second session must never steal the first one's container.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as rx, socket.socket(
+            socket.AF_INET, socket.SOCK_DGRAM) as tx:
+        try:
+            rx.bind(("127.0.0.1", 9001))
+        except OSError as exc:
+            raise RuntimeError("OSC port 9001 is busy. Check Pilot or another relay.") from exc
+        cid = subprocess.check_output(create, text=True).strip()
+        if len(cid) != 64 or not all(c in "0123456789abcdef" for c in cid):
+            raise RuntimeError("Docker did not return a container ID")
+        group = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        sensor = container = None
+        try:
+            if reader:
+                sensor = subprocess.Popen(reader, creationflags=group)
+            container = subprocess.Popen(["docker", "start", "-a", cid], creationflags=group)
+
+            def running():
+                if sensor and sensor.poll() is not None:
+                    raise RuntimeError("Spout reader exited. Stopping simulation.")
+                return container.poll() is None
+
+            print(f"Container {args.name}. Wait for PAUSED and ready before play.", flush=True)
+            print(f"docker exec {args.name} bash -c 'source install/setup.bash && "
+                  f"ros2 run vrchat_ros2_bridge sim status --namespace {service_prefix(args.namespace)[:-1]}'",
+                  flush=True)
+            relay(rx, tx, True, running)
+            return container.returncode
+        finally:
+            # Give ROS launch time to release the anchor before tearing down the host side.
+            try:
+                if container and container.poll() is None:
+                    subprocess.run(["docker", "stop", "-t", "12", cid], timeout=20,
+                                   stdout=subprocess.DEVNULL, check=False)
+                    container.wait(timeout=5)
+            finally:
+                if sensor and sensor.poll() is None:
+                    sensor.terminate()
+                    sensor.wait(timeout=5)
+                subprocess.run(["docker", "rm", cid], stdout=subprocess.DEVNULL,
+                               timeout=10, check=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", type=Path, help="Prepared Hybrid URDF used in Unity")
+    parser.add_argument("--image", default="vrchat-ros2:desktop")
+    parser.add_argument("--name", default="vrchat-ros2")
+    parser.add_argument("--namespace", default="/vrchat")
+    parser.add_argument("--spout", default="VRCSender1")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        return run(args)
+    except KeyboardInterrupt:
+        return 0
+    except (ImportError, RuntimeError, ValueError, ET.ParseError, OSError, subprocess.SubprocessError) as exc:
+        parser.exit(1, f"Bringup failed: {exc}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

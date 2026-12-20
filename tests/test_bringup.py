@@ -1,0 +1,71 @@
+"""Check the Windows supervisor without VRChat, a GPU or a Docker daemon."""
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import bringup
+
+
+class Desktop(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.model = Path(folder.name) / "ロボット test.urdf"
+        self.model.write_text('<robot name="test"><link name="base_footprint"/>'
+                              '<vrchat drive="differential" menu="Test"/></robot>')
+        self.args = SimpleNamespace(model=self.model, name="test", image="test:local",
+                                    namespace="/vrchat", spout="VRCSender1", dry_run=False)
+
+    def plan(self, pose, ns="/vrchat"):
+        return bringup.commands(self.model, SimpleNamespace(pose=pose), "test:local",
+                                "test", ns, "VRCSender1")
+
+    def test_urdf_controls_windows_processes(self):
+        create, reader = self.plan(False)
+        self.assertIsNone(reader)
+        self.assertIn("127.0.0.1:19001:9001/udp", create)
+        self.assertNotIn("127.0.0.1:9010:9010/udp", create)
+        self.assertIn("service_namespace:=/vrchat", create)
+        self.assertIn("vrchat.launch.py", create)
+        self.assertIn(f"{self.model}:/model.urdf:ro", create)
+        create, reader = self.plan(True, "gzserver/")
+        self.assertIn("service_namespace:=/gzserver", create)
+        self.assertIn("127.0.0.1:9010:9010/udp", create)
+        self.assertIn(str(self.model), reader)
+        self.assertIn("VRCSender1", reader)
+        self.assertNotIn("--csv", reader)
+        for ns in ("", "/", "foo//bad", "foo bar", "1bad"):
+            with self.assertRaises(ValueError):
+                self.plan(False, ns)
+
+    def test_dry_run_has_no_side_effects(self):
+        self.args.dry_run = True
+        with patch.object(bringup, "socket") as net, patch.object(bringup, "subprocess") as processes:
+            self.assertEqual(bringup.run(self.args), 0)
+            net.socket.assert_not_called()
+            processes.check_output.assert_not_called()
+            processes.Popen.assert_not_called()
+
+    def test_cleanup_uses_only_created_id(self):
+        cid = "a" * 64
+        with patch.object(bringup, "socket"), patch.object(bringup, "subprocess") as processes, \
+                patch.object(bringup, "relay", side_effect=KeyboardInterrupt):
+            processes.check_output.return_value = cid
+            processes.Popen.return_value = Mock()
+            processes.Popen.return_value.poll.return_value = None
+            with self.assertRaises(KeyboardInterrupt):
+                bringup.run(self.args)
+            self.assertEqual([call.args[0] for call in processes.run.call_args_list],
+                             [["docker", "stop", "-t", "12", cid], ["docker", "rm", cid]])
+
+    def test_busy_osc_does_not_start_docker(self):
+        with patch.object(bringup, "socket") as net, patch.object(bringup, "subprocess") as processes:
+            net.socket.return_value.__enter__.return_value.bind.side_effect = OSError()
+            with self.assertRaisesRegex(RuntimeError, "9001"):
+                bringup.run(self.args)
+            processes.check_output.assert_not_called()
+            processes.run.assert_not_called()

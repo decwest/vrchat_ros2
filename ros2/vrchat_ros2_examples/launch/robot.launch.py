@@ -3,7 +3,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -31,8 +31,9 @@ def setup(context):
             "listen_host": arg("listen_host"), "compensate_yaw": True,
             "listen_port": int(arg("listen_port")) if p.laser or managed else 0,
             "enable_scan": bool(p.laser), "scan_frame": p.laser or "laser_link"}
+    required = {"on_exit": [Shutdown(reason="Required simulation process exited")]} if managed else {}
     nodes = [
-        Node(package="robot_state_publisher", executable="robot_state_publisher",
+        Node(package="robot_state_publisher", executable="robot_state_publisher", **required,
              parameters=[{"robot_description": xml}]),
     ]
     if managed:
@@ -40,7 +41,9 @@ def setup(context):
         if p.camera:
             remaps.append(("vrchat/camera/depth/image_raw", p.camera + "/depth/image_raw"))
         nodes.append(Node(package=bridge, executable="simulation", name="vrchat_simulation",
+                          output="screen", **required,
                           parameters=[link, {"drive": p.drive, "require_pose": p.pose,
+                                             "service_namespace": ParameterValue(arg("service_namespace"), value_type=str),
                                              "require_camera": bool(p.camera)}], remappings=remaps))
     else:
         nodes.extend([
@@ -57,7 +60,7 @@ def setup(context):
             params["robot_description"] = xml
             for suffix in CAMERA_TOPICS:
                 remaps.append(("vrchat/camera/" + suffix, p.camera + "/" + suffix))
-        nodes.append(Node(package=bridge, executable="pose_publisher",
+        nodes.append(Node(package=bridge, executable="pose_publisher", **required,
                           parameters=[params], remappings=remaps))
     return nodes
 
@@ -66,6 +69,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("model_file"),
         DeclareLaunchArgument("managed", default_value="false", choices=["true", "false"]),
+        DeclareLaunchArgument("service_namespace", default_value="/vrchat"),
         DeclareLaunchArgument("osc_host", default_value="127.0.0.1"),
         DeclareLaunchArgument("osc_port", default_value="9000"),
         DeclareLaunchArgument("listen_host", default_value="127.0.0.1"),

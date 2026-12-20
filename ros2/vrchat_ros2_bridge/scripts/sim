@@ -7,26 +7,29 @@ import rclpy
 from diagnostic_msgs.msg import DiagnosticArray
 from simulation_interfaces.msg import Result, SimulationState
 from simulation_interfaces.srv import GetSimulationState, ResetSimulation, SetSimulationState
+from vrchat_ros2_plugins.lifecycle import service_prefix
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status"])
+    parser.add_argument("--namespace", type=service_prefix, default="/vrchat")
     args = parser.parse_args()
     rclpy.init(args=[])
     n = rclpy.create_node("vrchat_sim_client")
     reports = []
 
     def receive(msg):
-        reports.extend(d for d in msg.status if d.name == "vrchat_ros2/session")
+        reports.extend(d for d in msg.status if d.name == "vrchat_ros2/session"
+                       and d.hardware_id == args.namespace.rstrip("/"))
 
     n.create_subscription(DiagnosticArray, "/diagnostics", receive, 1)
 
     def call(service, name, request):
-        client = n.create_client(service, "/gzserver/" + name)
+        client = n.create_client(service, args.namespace + name)
         try:
             if not client.wait_for_service(timeout_sec=3.):
-                raise SystemExit("Simulation unavailable. Launch robot.launch.py managed:=true")
+                raise SystemExit(f"No service at {args.namespace}{name}. Check vrchat.launch.py")
             future = client.call_async(request)
             rclpy.spin_until_future_complete(n, future, timeout_sec=3.)
             if not future.done():

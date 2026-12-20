@@ -30,10 +30,10 @@ def exercise(sock):
     odom, reports = [], []
     n.create_subscription(Odometry, "/demo/odom", lambda m: odom.append(m.pose.pose.position.x), 1)
     n.create_subscription(DiagnosticArray, "/diagnostics", lambda m: reports.extend(m.status), 1)
-    state = n.create_client(GetSimulationState, "/gzserver/get_simulation_state")
-    change = n.create_client(SetSimulationState, "/gzserver/set_simulation_state")
-    reset = n.create_client(ResetSimulation, "/gzserver/reset_simulation")
-    features = n.create_client(GetSimulatorFeatures, "/gzserver/get_simulator_features")
+    state = n.create_client(GetSimulationState, "/vrchat/get_simulation_state")
+    change = n.create_client(SetSimulationState, "/vrchat/set_simulation_state")
+    reset = n.create_client(ResetSimulation, "/vrchat/reset_simulation")
+    features = n.create_client(GetSimulatorFeatures, "/vrchat/get_simulator_features")
     enabled = frozen = False
     stream = True
     values = {}
@@ -104,6 +104,7 @@ def exercise(sock):
     until(lambda: all(c.service_is_ready() for c in (state, change, reset, features))
           and odom and cmd.get_subscription_count() and values.get("OSC"), 30)
     assert get() == 2
+    assert not any(name.startswith("/gzserver/") for name, _ in n.get_service_names_and_types())
     f = call(features, GetSimulatorFeatures.Request()).features.features
     assert SimulatorFeatures.SIMULATION_RESET_STATE in f
     set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
@@ -174,8 +175,8 @@ if __name__ == "__main__":
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)
         rclpy.init()
-        proc = subprocess.Popen(["ros2", "launch", "vrchat_ros2_examples", "robot.launch.py",
-                                 "model_file:=" + str(path), "managed:=true", "osc_port:=19000",
+        proc = subprocess.Popen(["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
+                                 "model_file:=" + str(path), "osc_port:=19000",
                                  "listen_port:=19001", "pose_port:=19010"])
         try:
             exercise(sock)

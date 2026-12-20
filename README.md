@@ -4,6 +4,8 @@ URDFで記述した移動ロボットを既存のVRChatワールドに持ち込�
 
 **[TurtleBot3 Burgerを試す](docs/mesh_robots.md)** · [Hybrid版の操作](docs/hybrid.md) · [センサー付きカステラちゃん](docs/castella.md)
 
+**[Hybrid機体を一括起動する](docs/lifecycle.md)**　変換済みのURDFを指定すると、機体に必要なROS 2ノードが一時停止状態で起動します。Windows＋Docker Desktopでは `python tools/bringup.py <URDF>`、ROS 2環境では `ros2 launch vrchat_ros2_examples vrchat.launch.py model_file:=<URDF>` を使います。制御サービスの既定は `/vrchat` です。
+
 既存ワールドに追加のUdonやサーバーを置かず、アバターのFXとOSCを使います。TurtleBot3 Burger、WHILL CR2、カステラちゃんは同じメッシュ変換手順で導入できます。以下は差動二輪のdiffbotとセンサーの試作手順です。ROS 2 Lyricalを主対象とし、Jazzy・Humbleでも動作を検査します。
 
 - 走行指令は `/cmd_vel`（TwistStamped）から `diff_drive_controller`、`VRChatSystem` の車輪状態、オドメトリを経てアバターに届きます。

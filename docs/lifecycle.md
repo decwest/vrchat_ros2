@@ -2,9 +2,41 @@
 
 [GazeboのROS 2 Simulation Interfaces](https://gazebosim.org/docs/rotary/ros2_sim_interfaces/)と共通のサービスで、[共通URDF](plugins.md)から生成したHybrid機体を1台制御します。管理対象はロボットの運動とアバターの固定です。参加者、ワールド、時計、センサーは一時停止中も動きます。実時間のまま使い、`use_sim_time` は有効にしません。
 
-## 起動
+## 一括起動
 
-既存の `robot.launch.py` に `managed:=true` を追加します。省略時は従来どおり自動で走行指令を受け付けます。管理モードは同一ROSドメインのGazeboとサービス名が重なるため、併用する場合はROSドメインを分けてください。PilotやほかのOSC送信プログラムは停止します。
+1. 初回のみUnityで[機体を作成](plugins.md)します。Docker Desktopを使う場合はリポジトリのルートで `docker build -t vrchat-ros2:desktop .` を実行します。Spoutを使う場合はWindowsのPythonに `python -m pip install SpoutGL==0.1.2 numpy` を実行します。
+2. 手動でVRChatにログインし、参加するワールドと対応するHybridアバターを選びます。VRChat本体のOSCをオンにします。姿勢またはカメラを選択した機体はストリームカメラで自身を描画対象にしてSpout Streamをオンにします。Pilotや既存の中継は止め、開始地点で静止します。Unity Editorは起動不要です。
+3. 以下の環境に合う方法を**一つだけ**実行します。機体メニューのOSC切り替えと固定は管理モードが要求します。起動だけで走行は始まりません。
+
+### Windows + Docker Desktop（WSL 2）
+
+PowerShellで、Unityに渡したものと同じURDFを指定します。
+
+```powershell
+python tools/bringup.py ../with-sensors/ytlab_castella_modules/urdf/castella.urdf
+```
+
+[Windows起動ツール](../tools/bringup.py)はURDFを確認し、ローカルUDP 9001を確保します。Spoutが必要な機体だけWindows側の受信プロセスを起動します。DockerにURDFを読み取り専用で渡し、下記のROS 2 launchを実行します。OSC中継はWindows側で動作し、UDP 19001からコンテナの9001へ転送します。Spout用のUDP 9010は必要なときだけ公開します。ホスト側の公開先はループバックに限定します。
+
+- Burgerは `python tools/bringup.py ../with-sensors/turtlebot3_description/urdf/turtlebot3_burger.urdf`。Spoutは不要です。
+- `--dry-run` で起動予定を確認できます。送信元を変更するときは `--spout VRCSender2`、コンテナ名を変更するときは `--name robot` を指定します。
+- 別のPowerShellで `docker exec -it vrchat-ros2 bash`、続いて `source install/setup.bash` を実行して下のCLIを使います。終了時は `sim stop` 相当の操作後に起動端末でCtrl+Cを押します。別端末の `docker stop vrchat-ros2` でも終了できます。起動ツールが自身のコンテナと受信プロセスを片付けます。VRChat本体とSpout Streamは手動で終了します。
+
+### ROS 2がインストールされたホスト
+
+```bash
+ros2 launch vrchat_ros2_examples vrchat.launch.py model_file:=/path/to/robot.urdf
+```
+
+[vrchat.launch.py](../ros2/vrchat_ros2_examples/launch/vrchat.launch.py) は `robot_state_publisher` と管理ノードを起動します。管理ノードが速度制御、OSC送受信、距離計、状態管理を担当します。姿勢またはRGB-Dがあれば `pose_publisher` も起動します。WindowsネイティブのROS 2ではVRChatと直接OSC通信し、必要な場合は同じPythonでSpout受信も起動します。Linuxでのlaunch単独実行時はWindowsのプロセスを起動できないため、Windowsからの転送が必要です。Dockerの場合は上の一括起動を推奨します。
+
+### 名前空間と旧構成
+
+既定は `/vrchat` です。旧スクリプトが `/gzserver` を使う場合のみ、launchに `service_namespace:=/gzserver`、起動ツールとCLIには `--namespace /gzserver` を指定します。別名のサービスは同時に登録しません。この設定は管理サービスだけが対象です。Gazeboと同時起動する場合は機体の指令・観測・TFが衝突しないようにROSドメインなども分けます。
+
+## 個別起動（切り分け用）
+
+既存の `robot.launch.py` に `managed:=true` を追加します。省略時は従来どおり自動で走行指令を受け付けます。
 
 1. VRChatで対応するHybridアバターを装着し、本体のOSCを有効にします。実験の開始位置で静止し、機体の前に空間を確保します。管理モードが機体メニューのOSCを切り替えます。
 2. Windowsで以下を実行します。センサーなしの機体でも固定と外部制御の応答が必要です。中継を使う場合はホスト側のUDP 9001をDockerに直接割り当てません。
@@ -29,7 +61,9 @@ docker build -t vrchat-ros2:life .
 docker run --rm -it --name robot -v "${model}:/model.urdf:ro" -p 127.0.0.1:19001:9001/udp -p 127.0.0.1:9010:9010/udp vrchat-ros2:life bash -c 'source install/setup.bash && exec ros2 launch vrchat_ros2_examples robot.launch.py managed:=true model_file:=/model.urdf osc_host:=host.docker.internal listen_host:=0.0.0.0'
 ```
 
-5. 別端末から `docker exec -it robot bash` で入り、`source install/setup.bash` を実行します。次のコマンドは必要なときに1行ずつ使います。
+5. 別端末から `docker exec -it robot bash` で入り、`source install/setup.bash` を実行します。
+
+## 操作コマンド
 
 | コマンド | 動作 |
 | --- | --- |
@@ -46,15 +80,19 @@ docker run --rm -it --name robot -v "${model}:/model.urdf:ro" -p 127.0.0.1:19001
 [simulation_interfaces](https://github.com/ros-simulation/simulation_interfaces) の標準型を使用します。サービスの成功は制御状態の変更を表します。描画側の反映は `/diagnostics` の `vrchat_ros2/session` と `/vrchat/pose` で確認します。
 
 ```bash
-ros2 service call /gzserver/get_simulator_features simulation_interfaces/srv/GetSimulatorFeatures '{}'
-ros2 service call /gzserver/get_simulation_state simulation_interfaces/srv/GetSimulationState '{}'
-ros2 service call /gzserver/set_simulation_state simulation_interfaces/srv/SetSimulationState '{state: {state: 2}}'
-ros2 service call /gzserver/set_simulation_state simulation_interfaces/srv/SetSimulationState '{state: {state: 1}}'
-ros2 service call /gzserver/reset_simulation simulation_interfaces/srv/ResetSimulation '{scope: 2}'
-ros2 service call /gzserver/set_simulation_state simulation_interfaces/srv/SetSimulationState '{state: {state: 0}}'
+ros2 service call /vrchat/get_simulator_features simulation_interfaces/srv/GetSimulatorFeatures '{}'
+ros2 service call /vrchat/get_simulation_state simulation_interfaces/srv/GetSimulationState '{}'
+ros2 service call /vrchat/set_simulation_state simulation_interfaces/srv/SetSimulationState '{state: {state: 2}}'
+ros2 service call /vrchat/set_simulation_state simulation_interfaces/srv/SetSimulationState '{state: {state: 1}}'
+ros2 service call /vrchat/reset_simulation simulation_interfaces/srv/ResetSimulation '{scope: 2}'
+ros2 service call /vrchat/set_simulation_state simulation_interfaces/srv/SetSimulationState '{state: {state: 0}}'
 ```
 
 状態値は0がSTOPPED、1がPLAYING、2がPAUSEDです。直接サービスを呼ぶ場合、停止後はPAUSEDを要求して `ready=True` を確認してからPLAYINGを要求します。未準備時の再生要求はエラーになり、後から自動実行されません。リセットはSTATE（2）、DEFAULT（0）、ALL（255）を受け付け、この実装が保持する機体状態を初期化します。時刻リセット、動的生成、ステップ実行、VRChatの終了は未対応です。
+
+## 実験中の時刻
+
+一時停止中も参加者は移動でき、視線や映像の観測には時間順序が必要です。現段階の対人実験ではROS時刻を実時間で進め、通信監視には単調増加時計を使います。リセットでもタイムスタンプは巻き戻しません。今後の試行区切りは開始・一時停止・再開・終了イベントとして記録する案です。記録の再生や倍速評価では別途 `/clock` の利用を検討できます。
 
 ## 観測と異常時の動作
 

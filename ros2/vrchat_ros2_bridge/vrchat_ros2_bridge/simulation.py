@@ -11,7 +11,7 @@ from simulation_interfaces.msg import Result, SimulatorFeatures
 from simulation_interfaces.srv import (
     GetSimulationState, GetSimulatorFeatures, ResetSimulation, SetSimulationState)
 
-from vrchat_ros2_plugins.lifecycle import Session, State
+from vrchat_ros2_plugins.lifecycle import Session, State, service_prefix
 from vrchat_ros2_plugins.pose import Pose
 from .node import AvatarLink
 from .osc import PREFIX, packet, receive
@@ -34,10 +34,12 @@ class Simulation(AvatarLink, Controller):
                                      qos_profile_sensor_data)
         self.status = self.create_publisher(DiagnosticArray, "diagnostics", 1)
         self.create_timer(.25, self.report)
-        self.create_service(GetSimulatorFeatures, "gzserver/get_simulator_features", self.features)
-        self.create_service(GetSimulationState, "gzserver/get_simulation_state", self.get_state)
-        self.create_service(SetSimulationState, "gzserver/set_simulation_state", self.set_state)
-        self.create_service(ResetSimulation, "gzserver/reset_simulation", self.reset)
+        self.prefix = service_prefix(self.declare_parameter("service_namespace", "/vrchat").value)
+        self.create_service(GetSimulatorFeatures, self.prefix + "get_simulator_features", self.features)
+        self.create_service(GetSimulationState, self.prefix + "get_simulation_state", self.get_state)
+        self.create_service(SetSimulationState, self.prefix + "set_simulation_state", self.set_state)
+        self.create_service(ResetSimulation, self.prefix + "reset_simulation", self.reset)
+        self.last_status = None
         self.since = self.get_clock().now().nanoseconds
         self.arm(time.monotonic())
 
@@ -189,11 +191,17 @@ class Simulation(AvatarLink, Controller):
         s = self.session
         now = time.monotonic()
         issue = s.issue(now)
-        d = DiagnosticStatus(name="vrchat_ros2/session", hardware_id="Hybrid")
+        d = DiagnosticStatus(name="vrchat_ros2/session", hardware_id=self.prefix.rstrip("/"))
         d.message = issue or "ready"
         d.level = DiagnosticStatus.WARN if issue or (s.camera and not s.center) else DiagnosticStatus.OK
         if not issue and s.camera and not s.center:
             d.message = "ready, center depth unavailable"
+
+        status = (s.state.name, d.message)
+        if status != self.last_status:
+            self.get_logger().info(f"{self.prefix} {s.state.name} - {d.message}")
+            self.last_status = status
+
         def age(stamp):
             return f"{now - stamp:.3f}" if math.isfinite(stamp) else "unavailable"
 
