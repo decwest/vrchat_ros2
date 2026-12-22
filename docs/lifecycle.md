@@ -4,6 +4,8 @@
 
 ## 一括起動
 
+GUIは既定でオフです。[RViz2の表示と操作パネル](rviz.md)を追加する場合は、先に対応するイメージを用意します。
+
 1. 初回のみUnityで[機体を作成](plugins.md)します。Docker Desktopを使う場合はリポジトリのルートで `docker build -t vrchat-ros2:desktop .` を実行します。Spoutを使う場合はWindowsのPythonに `python -m pip install SpoutGL==0.1.2 numpy` を実行します。
 2. 手動でVRChatにログインし、参加するワールドと対応するHybridアバターを選びます。VRChat本体のOSCをオンにします。姿勢またはカメラを選択した機体はストリームカメラで自身を描画対象にしてSpout Streamをオンにします。Pilotや既存の中継は止め、開始地点で静止します。Unity Editorは起動不要です。
 3. 以下の環境に合う方法を**一つだけ**実行します。機体メニューのOSC切り替えと固定は管理モードが要求します。起動だけで走行は始まりません。

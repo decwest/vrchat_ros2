@@ -11,9 +11,11 @@ RUN if [[ "$WITH_PANEL" == true ]]; then \
       set -e; source /opt/ros/$ROS_DISTRO/setup.bash; \
       mkdir /tmp/panel && cd /tmp/panel; \
       git init -q; \
-      git fetch --depth 1 https://github.com/decwest/q_simulation_interfaces.git 8c055f2ef15a40455aba289cdaa19c75a5ce8313; \
+      git fetch --depth 1 https://github.com/decwest/q_simulation_interfaces.git c10510df605e1f823f4d1f0e47be2da0eb37c358; \
       git checkout --detach FETCH_HEAD; \
       cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/ros/$ROS_DISTRO; \
       cmake --build build --parallel 2; cmake --install build; \
       cd / && rm -rf /tmp/panel; \
     fi
+
+RUN mkdir -p "$HOME/.rviz2" && printf 'Recent Configs: []\n' > "$HOME/.rviz2/persistent_settings"
