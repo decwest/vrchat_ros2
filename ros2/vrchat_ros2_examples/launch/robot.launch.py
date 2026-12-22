@@ -9,6 +9,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 from vrchat_ros2_plugins.profile import CAMERA_TOPICS, read_profile
+from vrchat_ros2_plugins.viewer import resolve_visuals
 
 
 def setup(context):
@@ -17,6 +18,8 @@ def setup(context):
 
     robot = ET.parse(Path(arg("model_file"))).getroot()
     p = read_profile(robot)
+    if arg("resolve_visuals") == "true":
+        resolve_visuals(robot, arg("model_file"))
     # Unity batches the visual tree at zero joint positions. Match that tree in TF.
     for joint in robot.findall("joint"):
         joint.set("type", "fixed")
@@ -68,6 +71,7 @@ def setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("model_file"),
+        DeclareLaunchArgument("resolve_visuals", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("managed", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("service_namespace", default_value="/vrchat"),
         DeclareLaunchArgument("osc_host", default_value="127.0.0.1"),

@@ -18,7 +18,8 @@ class Desktop(unittest.TestCase):
         self.model.write_text('<robot name="test"><link name="base_footprint"/>'
                               '<vrchat drive="differential" menu="Test"/></robot>')
         self.args = SimpleNamespace(model=self.model, name="test", image="test:local",
-                                    namespace="/vrchat", spout="VRCSender1", dry_run=False)
+                                    namespace="/vrchat", spout="VRCSender1", dry_run=False,
+                                    rviz=False, rviz_panel=False)
 
     def plan(self, pose, ns="/vrchat"):
         return bringup.commands(self.model, SimpleNamespace(pose=pose), "test:local",
@@ -31,6 +32,7 @@ class Desktop(unittest.TestCase):
         self.assertNotIn("127.0.0.1:9010:9010/udp", create)
         self.assertIn("service_namespace:=/vrchat", create)
         self.assertIn("vrchat.launch.py", create)
+        self.assertNotIn("DISPLAY=:0", create)
         self.assertIn(f"{self.model}:/model.urdf:ro", create)
         create, reader = self.plan(True, "gzserver/")
         self.assertIn("service_namespace:=/gzserver", create)
@@ -49,6 +51,22 @@ class Desktop(unittest.TestCase):
             net.socket.assert_not_called()
             processes.check_output.assert_not_called()
             processes.Popen.assert_not_called()
+
+    def test_gui_mounts_prepared_package_via_wsl(self):
+        model = self.model.parent / "demo" / "urdf" / "robot.urdf"
+        with patch.object(bringup.sys, "platform", "win32"), patch.object(
+                bringup.subprocess, "check_output", return_value="/mnt/c/robot assets/demo\n"):
+            for panel in (True, False):
+                cmd, reader = bringup.commands(model, SimpleNamespace(pose=False), "viewer",
+                                               "robot", "/vrchat", "", rviz=True, panel=panel)
+                self.assertIsNone(reader)
+                self.assertEqual(cmd[:4], ["wsl.exe", "--exec", "docker", "create"])
+                self.assertIn("/mnt/c/robot assets/demo:/models/demo:ro", cmd)
+                self.assertIn("model_file:=/models/demo/urdf/robot.urdf", cmd)
+                self.assertIn("rviz_panel:=true" if panel else "rviz:=true", cmd)
+        with self.assertRaises(ValueError):
+            bringup.commands(self.model, SimpleNamespace(pose=False), "viewer",
+                             "robot", "/vrchat", "", rviz=True)
 
     def test_cleanup_uses_only_created_id(self):
         cid = "a" * 64

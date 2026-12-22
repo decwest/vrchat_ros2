@@ -1,17 +1,23 @@
 """Launch a managed Hybrid session. A Windows host owns Spout and the VRChat UI."""
+import json
 from pathlib import Path
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
-    DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, LogInfo, OpaqueFunction, Shutdown)
+    DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, LogInfo, OpaqueFunction,
+    RegisterEventHandler, Shutdown)
+from launch.event_handlers import OnShutdown
+from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
 from vrchat_ros2_plugins.lifecycle import service_prefix
 from vrchat_ros2_plugins.profile import read_profile
+from vrchat_ros2_plugins.viewer import configuration
 
 
 def setup(context):
@@ -35,6 +41,26 @@ def setup(context):
     # Force the managed path even when a parent launch file declares managed=false.
     args = {key: arg(key) for key in ("osc_host", "osc_port", "listen_host", "listen_port", "pose_port")}
     args.update(model_file=str(path), service_namespace=prefix.rstrip("/"), managed="true")
+    panel = arg("rviz_panel") == "true"
+    if panel or arg("rviz") == "true":
+        get_package_share_directory("rviz2")
+        if panel:
+            get_package_share_directory("q_simulation_interfaces")
+            actions.append(LogInfo(msg=f"Verify all panel services use {prefix} before control"))
+        args["resolve_visuals"] = "true"
+        # JSON is a YAML subset. Keep user-supplied topics as data.
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".rviz", delete=False) as file:
+            json.dump(configuration(profile, panel, prefix.rstrip("/")), file)
+        config = Path(file.name)
+
+        def cleanup(context):
+            config.unlink(missing_ok=True)
+
+        actions.extend([
+            RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup)])),
+            Node(package="rviz2", executable="rviz2", arguments=["-d", str(config)],
+                 output="screen"),
+        ])
     actions.append(IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(share / "launch/robot.launch.py")), launch_arguments=args.items()))
     return actions
@@ -43,6 +69,9 @@ def setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("model_file", description="Prepared Hybrid URDF used for Unity"),
+        DeclareLaunchArgument("rviz", default_value="false", choices=["true", "false"]),
+        DeclareLaunchArgument("rviz_panel", default_value="false", choices=["true", "false"],
+                              description="Open RViz with the optional simulation interfaces panel"),
         DeclareLaunchArgument("service_namespace", default_value="/vrchat"),
         DeclareLaunchArgument("spout", default_value="VRCSender1", description="Native Windows sender"),
         DeclareLaunchArgument("osc_host", default_value="127.0.0.1"),

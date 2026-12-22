@@ -1,4 +1,19 @@
-FROM vrchat-ros2
+ARG BASE_IMAGE=vrchat-ros2
+FROM ${BASE_IMAGE}
+SHELL ["/bin/bash", "-c"]
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-${ROS_DISTRO}-rviz2 ros-${ROS_DISTRO}-tf2-ros libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
+
+# Optional Lyrical panel. Keep the default viewer independent of the fork.
+ARG WITH_PANEL=false
+RUN if [[ "$WITH_PANEL" == true ]]; then \
+      set -e; source /opt/ros/$ROS_DISTRO/setup.bash; \
+      mkdir /tmp/panel && cd /tmp/panel; \
+      git init -q; \
+      git fetch --depth 1 https://github.com/decwest/q_simulation_interfaces.git 8c055f2ef15a40455aba289cdaa19c75a5ce8313; \
+      git checkout --detach FETCH_HEAD; \
+      cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/ros/$ROS_DISTRO; \
+      cmake --build build --parallel 2; cmake --install build; \
+      cd / && rm -rf /tmp/panel; \
+    fi

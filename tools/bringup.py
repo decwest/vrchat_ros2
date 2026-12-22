@@ -15,12 +15,32 @@ from vrchat_ros2_plugins.lifecycle import service_prefix
 from vrchat_ros2_plugins.profile import read_profile
 
 
-def commands(model, profile, image, name, namespace, spout):
+def commands(model, profile, image, name, namespace, spout, *, rviz=False, panel=False):
     """Use a fixed in-container path and pass all user values as individual arguments."""
     if not image or image.startswith("-"):
         raise ValueError("Specify a local Docker image")
     flags = ["--init", "--stop-signal", "SIGINT", "--name", name,
-             "-v", f"{model}:/model.urdf:ro", "-p", "127.0.0.1:19001:9001/udp"]
+             "-p", "127.0.0.1:19001:9001/udp"]
+    docker = ["docker"]
+    target = "/model.urdf"
+    if rviz or panel:
+        if model.parent.name != "urdf":
+            raise ValueError("RViz expects a prepared PACKAGE/urdf/FILE.urdf")
+        package = model.parent.parent
+        if not package.name or package == package.parent:
+            raise ValueError("Expected a prepared package directory")
+        source = package.as_posix()
+        if sys.platform == "win32":
+            docker = ["wsl.exe", "--exec", "docker"]
+            source = subprocess.check_output(
+                ["wsl.exe", "--exec", "wslpath", "-a", source], text=True).strip()
+        dest = "/models/" + package.name
+        target = dest + "/urdf/" + model.name
+        flags.extend(["-v", f"{source}:{dest}:ro", "-e", "DISPLAY=:0",
+                      "-e", "LIBGL_ALWAYS_SOFTWARE=1",
+                      "--mount", "type=bind,source=/mnt/wslg/.X11-unix,target=/tmp/.X11-unix,readonly"])
+    else:
+        flags.extend(["-v", f"{model}:{target}:ro"])
     reader = None
     if profile.pose:
         if not spout.strip():
@@ -29,9 +49,11 @@ def commands(model, profile, image, name, namespace, spout):
         reader = [sys.executable, "-u", str(TOOLS / "shader_stream.py"), "--urdf", str(model),
                   "--spout", spout, "--publish", "9010"]
     launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
-              "model_file:=/model.urdf", "osc_host:=host.docker.internal", "listen_host:=0.0.0.0",
+              "model_file:=" + target, "osc_host:=host.docker.internal", "listen_host:=0.0.0.0",
               "service_namespace:=" + service_prefix(namespace).rstrip("/")]
-    create = ["docker", "create", "--pull=never", *flags, image, "bash", "-c",
+    if rviz or panel:
+        launch.append("rviz_panel:=true" if panel else "rviz:=true")
+    create = [*docker, "create", "--pull=never", *flags, image, "bash", "-c",
               'source /ws/install/setup.bash && exec "$@"', "bringup", *launch]
     return create, reader
 
@@ -39,7 +61,10 @@ def commands(model, profile, image, name, namespace, spout):
 def run(args):
     model = args.model.resolve(strict=True)
     profile = read_profile(ET.parse(model).getroot())
-    create, reader = commands(model, profile, args.image, args.name, args.namespace, args.spout)
+    image = args.image or ("vrchat-ros2:panel" if args.rviz_panel else
+                           "vrchat-ros2:rviz" if args.rviz else "vrchat-ros2:desktop")
+    create, reader = commands(model, profile, image, args.name, args.namespace, args.spout,
+                              rviz=args.rviz, panel=args.rviz_panel)
     print(f"{model.name} ({profile.drive}), OSC relay 9001 -> 19001, "
           f"Spout: {args.spout if reader else 'off'}", flush=True)
     if args.dry_run:
@@ -103,7 +128,9 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path, help="Prepared Hybrid URDF used in Unity")
-    parser.add_argument("--image", default="vrchat-ros2:desktop")
+    parser.add_argument("--image", help="Override the desktop, rviz or panel image")
+    parser.add_argument("--rviz", action="store_true", help="Show the prepared robot through WSLg")
+    parser.add_argument("--rviz-panel", action="store_true", help="Also load the experimental control panel")
     parser.add_argument("--name", default="vrchat-ros2")
     parser.add_argument("--namespace", default="/vrchat")
     parser.add_argument("--spout", default="VRCSender1")
