@@ -65,4 +65,19 @@ docker stop vrchat-ros2
 
 ## 検証範囲
 
-Lyrical・Qt6でBurgerの表示とカステラちゃんのパネル付き起動をWSLgで確認しました。検証用のOSC送信先はコンテナ内に限定しています。2台の模擬サーバーで接続先の指定も試験しました。実際のVRChatに接続した先行版では操作後に試験プログラムが異常終了したことがあり、原因は未確定です。新しい一括起動でのVRChat実走と、他のROS 2配布版でのGUI確認は残っています。
+Lyrical・Qt6でBurgerの表示とカステラちゃんのパネル付き起動をWSLgで確認しました。2台の模擬サーバーで接続先を指定した際は、選択した名前空間だけが要求を受信しました。
+
+2026年12月23日にWindows版VRChat、Castella Sensors、Spoutを使って一括起動しました。RViz2は管理用4サービス、機体記述、`/lrf_1/scan`、`/camera_2/points` に接続しました。静止状態の5秒間に別のROS購読ノードで、同一時刻のRGB・深度・点群・姿勢を146組受信しました。中央深度は無効でした。距離計の送受信は双方ともBest Effortでしたが、静止中のスキャンは0件です。走行指令は出していません。CLIで停止し、外部制御解除を確認しました。
+
+このときRViz2が終了時にシグナル11で異常終了しました。模擬RGB-D入力でもパネルの有無にかかわらず通信スレッドで再現しました。Linux版Lyricalの標準配置でFast DDSを使用する場合、RViz2プロセスだけに `LD_PRELOAD=/opt/ros/lyrical/lib/librmw_fastrtps_cpp.so` を設定し、終了まで通信ライブラリを保持します。既存の `LD_PRELOAD` がある環境は変更しません。
+
+対策後の模擬点群による終了試験は、パネルあり・なし各5回とも正常でした。WSLgで下記の回帰試験も両構成で通過しました。実際のVRChatでの対策後の再確認、他のROS 2配布版でのGUI試験、根本原因の特定は残っています。
+
+### VRChatを使わずに終了処理を試す
+
+上の2種類のイメージをビルドした後、PowerShellで実行します。模擬OSCと模擬Spoutをコンテナ内で生成します。パネルの接続確認にROSグラフを使い、状態遷移はテストノードが要求します。RViz2プロセス自体の正常終了も検査します。
+
+```powershell
+wsl.exe --exec docker run --rm -e DISPLAY=:0 -e LIBGL_ALWAYS_SOFTWARE=1 -v /mnt/wslg/.X11-unix:/tmp/.X11-unix:ro vrchat-ros2:rviz bash -c 'source install/setup.bash && python3 tests/ros_lifecycle.py --viewer rviz'
+wsl.exe --exec docker run --rm -e DISPLAY=:0 -e LIBGL_ALWAYS_SOFTWARE=1 -v /mnt/wslg/.X11-unix:/tmp/.X11-unix:ro vrchat-ros2:panel bash -c 'source install/setup.bash && python3 tests/ros_lifecycle.py --viewer rviz_panel'
+```
