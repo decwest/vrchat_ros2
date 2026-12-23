@@ -1,6 +1,6 @@
 # Phase 7　URDFからHybridアバターを作る
 
-TurtleBot3 Burger、WHILL CR2、カステラちゃんを共通の手順でPC版VRChatへ導入します。まずWindows上でこのリポジトリのルートに移動します。成果物はリポジトリの外に置きます。
+TurtleBot3 Burger、PR2、WHILL CR2、カステラちゃんを共通の手順でPC版VRChatへ導入します。まずWindows上でこのリポジトリのルートに移動します。成果物はリポジトリの外に置きます。
 
 ## Burgerで始める
 
@@ -20,6 +20,26 @@ $python = "../burger-env/Scripts/python.exe"
 1. Unityの作業用コピーに[パッケージ](../unity/VRChatROS2)を導入し、メニューに1枠空きのあるロボット未搭載のアバターを選びます。
 2. **Tools → VRChat ROS 2 → Create Hybrid avatar from mesh URDF** から変換後のURDFを選びます。元アバターを無効にし、別シーンに保存してPC向けBuild & Testを実行します。
 3. SDK Test Avatarsから装着し、**Expressions → Burger → 固定・実演 → 固定** を選びます。最初は機体メニューのOSCをオフにします。1階層戻って前進、旋回、STOPを試します。終了時は「追従に戻す」を選びます。
+
+## PR2
+
+Burgerと同じPython環境とGitを使います。Burgerのモデルを先に生成する必要はありません。
+
+```powershell
+& $python samples/pr2.py ../robots-lite
+$model = "../robots-lite/pr2_description/urdf/pr2.urdf"
+& $python tools/bringup.py $model --dry-run
+```
+
+[PR2サンプル](../samples/pr2.py)は[固定リビジョンのpr2_description](https://github.com/PR2/pr2_common/tree/9a8e4fbcf66523ca14faf651c23513ee1ac29ccb/pr2_description)を一時取得し、ROS 1のXacroを展開します。上流のSTL版に独自の白・青・銀・濃灰の配色を適用し、背面の蛇腹と加速度計の箱形状を省略します。出典と上流のパッケージ情報は出力先の `SOURCE.txt` と `upstream-package.xml` に保存します。モデルは同梱しません。
+
+Unityでは上記のHybrid作成メニューで `$model` のファイルを選びます。Expressions → PR2 からカステラちゃんと同じ全方向移動を使えます。肘を曲げて両手を少し内向きにした固定姿勢です。センサーや腕の制御は含みません。ROS 2から操作する場合は[一括起動](lifecycle.md)にも同じURDFを指定します。
+
+### ほかのロボットにも固定姿勢を指定する
+
+`tools/prepare_robot.py` に例えば `--joint shoulder_joint:=0.6 --joint lift_joint:=0.10` を追加します。展開後の関節名を使い、回転はrad、直動はmで指定します。1件でも指定すると、全可動関節を固定します。未指定の独立関節はゼロ、mimic関節は連動元と倍率・オフセットから求めます。重複、範囲外、連動先への直接指定、未対応の関節形式はエラーになります。
+
+元のURDFは変更せず、関節のローカル軸に沿った変位を出力URDFのoriginに反映します。UnityとRViz2で同じリンク座標系を使えるため、固定姿勢の表示にjoint_statesは不要です。自己干渉は自動判定しません。
 
 ## Unityを開く前にROS 2との接続経路を試す
 
@@ -71,10 +91,13 @@ docker run --rm -it --name mesh-robot vrchat-ros2:mesh bash -c 'source install/s
 | 機体 | 元の三角形数 | 軽量版 | Unityの描画メッシュ数 | 幅 × 高さ × 奥行き（概算） |
 |---|---:|---:|---:|---|
 | Burger | 154,434 | 29,994 | 2 | 0.18 × 0.19 × 0.14 m |
+| PR2（STL版） | 27,561 | 27,561 | 4 | 0.82 × 1.44 × 0.98 m |
 | WHILL CR2 | 470,702 | 29,901 | 22 | 0.55 × 0.86 × 0.99 m |
 | カステラちゃん | 743,098 | 29,966 | 6 | 0.50 × 0.83 × 0.83 m |
 
 3機種でUnityの描画と[HybridCheck](../tests/unity/HybridCheck.cs)を確認しました。BurgerとWHILLはSDK Build & Testで作ったローカル版をPC版VRChatで走行させました。両機種とも他の参加者からの見え方は未確認です。
+
+PR2はUnityのBuild & Test、Lyricalのcheck_urdf、RViz2表示、固定TF 87本、模擬OSCでの全方向走行指令と指令途絶停止まで確認しました。VRChat内での走行と他者からの見え方は未検証です。
 
 ### 2026-12-20　PC版VRChatでの走行
 
@@ -88,5 +111,5 @@ docker run --rm -it --name mesh-robot vrchat-ros2:mesh bash -c 'source install/s
 数値はVRChatからOSCで返ったアバターのZ、Yaw、Lockを使用しました。Zは5倍してメートルに換算し、YawはFXの45°刻みの補間を反映して左正に換算しました。ワールド内の座標や走行精度を独立に測定した値ではありません。
 
 - 単一パッケージ内の `package://`、ルート `base_footprint`、名前付きの不透明な材質、バイナリSTLと従来の顔パネル用DAE・PNGが対象です。任意のCOLLADAや複数パッケージの参照には未対応です。
-- 表示用に衝突形状と慣性情報を除き、関節はゼロ位置で固定します。Unityでは同じ材質の部品を統合します。リンクツリーは残りますが、関節のアニメーションには使えません。Nav2の前方監視を再現する場合は[従来の専用手順](castella.md)を使います。
+- 表示用に衝突形状と慣性情報を除き、関節は指定姿勢（既定はゼロ位置）で固定します。Unityでは同じ材質の部品を統合します。リンクツリーは残りますが、関節のアニメーションには使えません。Nav2の前方監視を再現する場合は[従来の専用手順](castella.md)を使います。
 - 三角形数はインスタンスごとに数え、既定の上限は機体単体で30,000です。各STLの外接箱の変化を3 mm以内に制限します。表面の細部、アバター全体の描画負荷や他者側の表示は保証しません。

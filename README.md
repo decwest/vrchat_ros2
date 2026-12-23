@@ -4,7 +4,7 @@
 
 URDFで記述した移動ロボットを既存のVRChatワールドに持ち込み、ROS 2から走らせるためのプロジェクトです。Gazeboで使っている機体記述、コントローラー、Nav2のノードを共用し、実験者と参加者が同じワールドでロボットを観察できることを目指します。
 
-**[TurtleBot3 Burgerを試す](docs/mesh_robots.md)** · [Hybrid版の操作](docs/hybrid.md) · [センサー付きカステラちゃん](docs/castella.md)
+**[TurtleBot3 Burgerを試す](docs/mesh_robots.md)** · [PR2を試す](docs/mesh_robots.md#pr2) · [Hybrid版の操作](docs/hybrid.md) · [センサー付きカステラちゃん](docs/castella.md)
 
 **[Hybrid機体を一括起動する](docs/lifecycle.md)**　変換済みのURDFを指定すると、機体に必要なROS 2ノードが一時停止状態で起動します。Windows＋Docker Desktopでは `python tools/bringup.py <URDF>`、ROS 2環境では `ros2 launch vrchat_ros2_examples vrchat.launch.py model_file:=<URDF>` を使います。制御サービスの既定は `/vrchat` です。
 

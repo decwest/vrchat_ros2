@@ -85,7 +85,7 @@ def allocate(counts, uses, budget):
 
 
 def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
-            lidar=None, rgbd=None, pose=False, xacro_arg=()):
+            lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=()):
     file = file.resolve()
     package = file.parent.parent
     if file.parent.name != "urdf" or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
@@ -102,6 +102,9 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
             raise ValueError("Use --xacro with unique --xacro-arg name:=value assignments")
         mappings[key] = value
     robot = read_robot(file, expand, mappings)
+    if joint:
+        from fixed_pose import bake_pose
+        bake_pose(robot, joint)
     robot.set("name", name)
     configure(robot, menu, drive, lidar, rgbd, pose)
     uses, counts, scales = Counter(), {}, {}
@@ -178,4 +181,6 @@ if __name__ == "__main__":
     parser.add_argument("--xacro", dest="expand", action="store_true", help="Expand a trusted Xacro input")
     parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
     parser.add_argument("--budget", type=int, default=30000)
+    parser.add_argument("--joint", action="append", default=[], metavar="NAME:=VALUE",
+                        help="Freeze all joints, specifying radians or metres (repeatable, rest zero)")
     prepare(**vars(parser.parse_args()))

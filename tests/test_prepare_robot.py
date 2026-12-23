@@ -1,3 +1,4 @@
+import math
 import sys
 from pathlib import Path
 import tempfile
@@ -6,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from prepare_robot import allocate, asset_path, prepare, read_robot
+from fixed_pose import bake_pose
 
 
 class RobotPreparationTest(unittest.TestCase):
@@ -40,6 +42,43 @@ class RobotPreparationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.file, self.output, "test", "Test", "omni")
 
+    def test_fixed_configuration(self):
+        path = prepare(self.file, self.output, "test", "Test", "omni", joint=["wheel:=0.4"])
+        wheel = ET.parse(path).find("joint")
+        self.assertEqual(wheel.get("type"), "fixed")
+        self.assertEqual(wheel.find("origin").get("xyz"), "0 0 1")
+        self.assertAlmostEqual(float(wheel.find("origin").get("rpy").split()[0]), 0.4)
+
+    def test_local_axes_and_mimic(self):
+        robot = ET.fromstring("""<robot>
+          <joint name="slide" type="prismatic"><origin xyz="1 2 3" rpy="0 0 1.57079632679"/>
+            <axis xyz="2 0 0"/><limit lower="0" upper="1"/></joint>
+          <joint name="copy" type="revolute"><mimic joint="hinge" multiplier="-1" offset="0.2"/></joint>
+          <joint name="hinge" type="revolute"><origin rpy="0 0 0.6"/><axis xyz="0 1 0"/></joint>
+          <joint name="rest" type="continuous"/>
+        </robot>""")
+        bake_pose(robot, ["slide:=0.25", f"hinge:={math.pi/2}"])
+        slide, copy, hinge, rest = robot.findall("joint")
+        self.assertTrue(all(j.get("type") == "fixed" for j in robot))
+        self.assertFalse(list(robot.iter("mimic")) + list(robot.iter("axis")) + list(robot.iter("limit")))
+        self.assertIsNone(rest.find("origin"))
+        for node, field, expected in ((slide, "xyz", (1, 2.25, 3)),
+                                      (copy, "rpy", (0.2-math.pi/2, 0, 0)),
+                                      (hinge, "rpy", (0, math.pi/2, 0.6))):
+            for actual, wanted in zip(node.find("origin").get(field).split(), expected):
+                self.assertAlmostEqual(float(actual), wanted)
+
+    def test_invalid_posture(self):
+        for assignments in (["a:=1.1"], ["a:=nan"], ["x:=1"], ["a:=0", "a:=0"], ["b:=0"]):
+            robot = ET.fromstring("""<robot>
+              <joint name="a" type="revolute"><limit lower="0" upper="1"/></joint>
+              <joint name="b" type="continuous"><mimic joint="a"/></joint></robot>""")
+            with self.assertRaises(ValueError):
+                bake_pose(robot, assignments)
+        robot[0].append(ET.Element("mimic", joint="b"))
+        with self.assertRaisesRegex(ValueError, "mimic chain"):
+            bake_pose(robot, [])
+
     def test_local_xacro(self):
         wrapper = self.file.with_name("demo.urdf.xacro")
         wrapper.write_text("""<robot xmlns:xacro="http://ros.org/wiki/xacro" name="demo">
@@ -69,6 +108,22 @@ class RobotPreparationTest(unittest.TestCase):
                                                            'parent link="body"'))
         with self.assertRaises(ValueError):
             read_robot(self.file, False)
+
+    def test_repair_missing_stl_normals_without_decimation(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("mesh conversion requires numpy")
+        from mesh_reduction import STL, simplify
+        faces = np.zeros(2, dtype=STL)
+        faces["v"][:] = [[0, 0, 0], [2, 0, 0], [0, 1, 0]]
+        faces["normal"][1] = [0, 0, -1]
+        source, dest = self.pkg / "test.stl", self.pkg / "output.stl"
+        source.write_bytes(bytes(80) + (2).to_bytes(4, "little") + faces.tobytes())
+        self.assertEqual(simplify(source, dest, 2, 1), (2, 2, 0))
+        output = np.fromfile(dest, dtype=STL, offset=84)
+        np.testing.assert_array_equal(output["v"], faces["v"])
+        np.testing.assert_array_equal(output["normal"], [[0, 0, 1], [0, 0, -1]])
 
     def test_instances(self):
         counts = {"wheel": 400, "frame": 3000, "trim": 4}

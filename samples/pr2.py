@@ -1,0 +1,97 @@
+"""Prepare the Willow Garage PR2 with a relaxed, symmetric transport pose."""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+import xacro
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from prepare_robot import prepare
+
+URL = "https://github.com/PR2/pr2_common.git"
+REVISION = "9a8e4fbcf66523ca14faf651c23513ee1ac29ccb"
+COLORS = {"shell": "0.91 0.93 0.95", "graphite": "0.14 0.17 0.20",
+          "silver": "0.53 0.59 0.66", "blue": "0.08 0.38 0.72"}
+
+
+def posture():
+    joints = ["torso_lift_joint:=0.10", "head_tilt_joint:=0.10"]
+    for side, sign in (("l", 1), ("r", -1)):
+        joints.extend([f"{side}_shoulder_pan_joint:={sign * 0.60}",
+                       f"{side}_shoulder_lift_joint:=1.24",
+                       f"{side}_upper_arm_roll_joint:={sign * 0.96}",
+                       f"{side}_elbow_flex_joint:=-1.36",
+                       f"{side}_gripper_l_finger_joint:=0.06"])
+    return joints
+
+
+def color(stem):
+    if stem in ("base", "torso_lift", "shoulder_pan", "upper_arm", "forearm", "head_pan"):
+        return "shell"
+    if stem in ("shoulder_lift", "wrist_flex"):
+        return "blue"
+    if stem in ("gripper_palm", "l_finger", "caster", "elbow_flex"):
+        return "silver"
+    return "graphite"
+
+
+def adapt(package):
+    # ROS 1 nested includes cannot use the ament index on a standalone PC.
+    for path in package.rglob("*.xacro"):
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("$(find pr2_description)", package.as_posix()), encoding="utf-8")
+    doc = xacro.process_file(str(package / "robots/pr2.urdf.xacro"))
+    robot = ET.fromstring(doc.toxml())
+    for material in robot.findall("material"):
+        robot.remove(material)
+    for name, rgb in COLORS.items():
+        material = ET.Element("material", name=name)
+        ET.SubElement(material, "color", rgba=rgb + " 1")
+        robot.insert(0, material)
+    for link in robot.findall("link"):
+        for visual in link.findall("visual"):
+            mesh = visual.find("geometry/mesh")
+            if mesh is None:
+                # Omit the rear bellows proxy and two 1 mm accelerometer boxes.
+                if visual.find("geometry/box") is None:
+                    raise ValueError(f"Unexpected PR2 visual: {link.get('name')}")
+                link.remove(visual)
+                continue
+            # Use upstream STL counterparts instead of textured COLLADA files.
+            uri = mesh.get("filename").replace(".dae", ".stl")
+            mesh.set("filename", uri)
+            for material in visual.findall("material"):
+                visual.remove(material)
+            ET.SubElement(visual, "material", name=color(Path(uri).stem))
+    file = package / "urdf/pr2.urdf"
+    ET.ElementTree(robot).write(file, encoding="utf-8")
+    return file
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        def git(*args):
+            subprocess.run(["git", *args], cwd=tmp, check=True)
+
+        git("init", "-q")
+        git("fetch", "--depth=1", URL, REVISION)
+        git("checkout", REVISION, "--", "pr2_description")
+        package = Path(tmp) / "pr2_description"
+        model = prepare(adapt(package), args.output, "pr2", "PR2", "omni", joint=posture())
+        dest = model.parent.parent
+        shutil.copyfile(package / "package.xml", dest / "upstream-package.xml")
+        (dest / "SOURCE.txt").write_text(
+            f"{URL} {REVISION} pr2_description (see upstream-package.xml)\n"
+            "VRChat visual derivative: fixed pose, simplified STL counterparts, custom colors, "
+            "box proxies omitted. No upstream meshes bundled in vrchat_ros2.\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

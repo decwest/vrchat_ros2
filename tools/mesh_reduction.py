@@ -1,5 +1,4 @@
 """Reduce binary STL assets with a 3 mm per-axis bounds check."""
-import shutil
 import struct
 
 import numpy as np
@@ -15,15 +14,26 @@ def bounds(v):
 def simplify(source, dest, target, scale, *, pin_bounds=False):
     """Reduce a binary STL, returning face counts and maximum bounds change in mm."""
     with source.open("rb") as f:
-        f.seek(80)
+        header = f.read(80)
         count, = struct.unpack("<I", f.read(4))
         if not count or source.stat().st_size != 84 + count * 50:
             raise ValueError(f"Expected binary STL: {source}")
-        original = np.fromfile(f, dtype=STL)["v"]
+        faces = np.fromfile(f, dtype=STL)
+        original = faces["v"]
     if not np.isfinite(original).all():
         raise ValueError(f"Invalid coordinates: {source}")
     if count <= target:
-        shutil.copyfile(source, dest)
+        # Some exporters leave normals empty. RViz can shade these faces black.
+        normals = faces["normal"]
+        missing = ~np.isfinite(normals).all(axis=1) | ~np.any(normals, axis=1)
+        if missing.any():
+            v = original[missing].astype("f8")
+            n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
+            length = np.linalg.norm(n, axis=1)
+            normals[missing] = n / np.where(length > 0, length, 1)[:, None]
+        with dest.open("xb") as f:
+            f.write(struct.pack("<80sI", header, count))
+            faces.tofile(f)
         return count, count, 0.
     import pymeshlab
     if pin_bounds:
