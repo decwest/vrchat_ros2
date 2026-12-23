@@ -9,6 +9,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 from vrchat_ros2_plugins.profile import CAMERA_TOPICS, read_profile
+from vrchat_ros2_plugins.model import camera_from_urdf, scan_height
 from vrchat_ros2_plugins.viewer import resolve_visuals
 
 
@@ -26,6 +27,10 @@ def setup(context):
         for element in list(joint):
             if element.tag not in ("origin", "parent", "child"):
                 joint.remove(element)
+    bounds = scan_height(arg("depth_scan_height"), p.camera)
+    if bounds:
+        from vrchat_ros2_plugins.height_scan import add_scan_frame
+        add_scan_frame(robot, camera_from_urdf(ET.tostring(robot)), bounds)
     xml = ParameterValue(ET.tostring(robot, encoding="unicode"), value_type=str)
     bridge = "vrchat_ros2_bridge"
     managed = arg("managed") == "true"
@@ -61,6 +66,8 @@ def setup(context):
         remaps = []
         if p.camera:
             params["robot_description"] = xml
+            if bounds:
+                params["depth_scan_height"] = ParameterValue(arg("depth_scan_height"), value_type=str)
             for suffix in CAMERA_TOPICS:
                 remaps.append(("vrchat/camera/" + suffix, p.camera + "/" + suffix))
         nodes.append(Node(package=bridge, executable="pose_publisher", **required,
@@ -71,6 +78,8 @@ def setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("model_file"),
+        DeclareLaunchArgument("depth_scan_height", default_value="",
+                              description="Optional min,max metres above base_footprint"),
         DeclareLaunchArgument("resolve_visuals", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("managed", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("service_namespace", default_value="/vrchat"),

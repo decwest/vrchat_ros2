@@ -3,6 +3,7 @@
 from array import array
 import math
 import socket
+import xml.etree.ElementTree as ET
 
 from geometry_msgs.msg import PoseStamped
 import rclpy
@@ -12,7 +13,8 @@ from sensor_msgs.msg import CameraInfo, Image, LaserScan, PointCloud2, PointFiel
 
 from vrchat_ros2_plugins.observation import Assembler, HEIGHT, MAX_SIZE, RGB_BYTES, WIDTH, newer
 from vrchat_ros2_plugins.cloud import DepthScan, front_covered, xyzrgb
-from vrchat_ros2_plugins.model import camera_from_urdf
+from vrchat_ros2_plugins.height_scan import HeightScan
+from vrchat_ros2_plugins.model import camera_from_urdf, scan_height
 
 
 def camera_info(scale=1, model=None):
@@ -61,12 +63,15 @@ class PosePublisher(Node):
         self.pose_pub = self.create_publisher(PoseStamped, "vrchat/pose", qos_profile_sensor_data)
         self.assembler = Assembler()
         self.enable_camera = self.declare_parameter("enable_camera", True).value
+        bounds = scan_height(self.declare_parameter("depth_scan_height", "").value,
+                             self.enable_camera and self.model)
         self.create_timer(0.01, self.poll)
         if not self.enable_camera:
             return
         self.info = camera_info(model=self.model)
         if self.model:
-            self.projection = DepthScan(self.model)
+            self.projection = (HeightScan(self.model, ET.fromstring(xml), bounds)
+                               if bounds else DepthScan(self.model))
             self.depth_scan = self.create_publisher(LaserScan, "vrchat/camera/depth/scan", 1)
         self.cloud_pub = self.create_publisher(PointCloud2, "vrchat/camera/points", qos_profile_sensor_data)
         self.front_pub = self.create_publisher(PointCloud2, "vrchat/camera/front_points",
@@ -125,10 +130,10 @@ class PosePublisher(Node):
             projection = self.projection
             scan = LaserScan()
             scan.header.stamp = pose.header.stamp
-            scan.header.frame_id = self.model.mount
+            scan.header.frame_id = projection.frame
             scan.angle_min, scan.angle_max = -projection.half, projection.half
             scan.angle_increment = projection.step
-            scan.range_min, scan.range_max = self.model.near, projection.maximum
+            scan.range_min, scan.range_max = projection.minimum, projection.maximum
             scan.ranges = projection.ranges(depth)
             self.depth_scan.publish(scan)
         front = (self.model and self.front_pub.get_subscription_count() and

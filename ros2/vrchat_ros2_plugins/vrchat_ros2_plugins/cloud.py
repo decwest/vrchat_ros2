@@ -7,6 +7,7 @@ class DepthScan:
 
     def __init__(self, camera):
         self.camera = camera
+        self.frame, self.minimum = camera.mount, camera.near
         f = camera.width / (2 * np.tan(camera.hfov / 2))
         # Image columns increase rightwards, ROS yaw increases leftwards.
         slope = ((camera.width - 1) / 2 - np.arange(camera.width)) / f

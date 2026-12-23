@@ -13,10 +13,15 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent / "ros2/vrchat_ros2_plugins"))
 from vrchat_ros2_plugins.lifecycle import service_prefix
 from vrchat_ros2_plugins.profile import read_profile
+from vrchat_ros2_plugins.model import scan_height
 
 
-def commands(model, profile, image, name, namespace, spout, *, rviz=False, panel=False):
+def commands(model, profile, image, name, namespace, spout, *, rviz=False, panel=False,
+             depth_scan_height=None):
     """Use a fixed in-container path and pass all user values as individual arguments."""
+    if depth_scan_height is not None:
+        height = ",".join(map(str, depth_scan_height))
+        scan_height(height, profile.camera)
     if not image or image.startswith("-"):
         raise ValueError("Specify a local Docker image")
     flags = ["--init", "--stop-signal", "SIGINT", "--name", name,
@@ -51,6 +56,8 @@ def commands(model, profile, image, name, namespace, spout, *, rviz=False, panel
     launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
               "model_file:=" + target, "osc_host:=host.docker.internal", "listen_host:=0.0.0.0",
               "service_namespace:=" + service_prefix(namespace).rstrip("/")]
+    if depth_scan_height is not None:
+        launch.append("depth_scan_height:=" + height)
     if rviz or panel:
         launch.append("rviz_panel:=true" if panel else "rviz:=true")
     create = [*docker, "create", "--pull=never", *flags, image, "bash", "-c",
@@ -64,7 +71,8 @@ def run(args):
     image = args.image or ("vrchat-ros2:panel" if args.rviz_panel else
                            "vrchat-ros2:rviz" if args.rviz else "vrchat-ros2:desktop")
     create, reader = commands(model, profile, image, args.name, args.namespace, args.spout,
-                              rviz=args.rviz, panel=args.rviz_panel)
+                              rviz=args.rviz, panel=args.rviz_panel,
+                              depth_scan_height=args.depth_scan_height)
     print(f"{model.name} ({profile.drive}), OSC relay 9001 -> 19001, "
           f"Spout: {args.spout if reader else 'off'}", flush=True)
     if args.dry_run:
@@ -133,6 +141,8 @@ def main():
     parser.add_argument("--rviz-panel", action="store_true", help="Also load the experimental control panel")
     parser.add_argument("--name", default="vrchat-ros2")
     parser.add_argument("--namespace", default="/vrchat")
+    parser.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
+                        help="Select RGB-D points by height above base_footprint in metres")
     parser.add_argument("--spout", default="VRCSender1")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

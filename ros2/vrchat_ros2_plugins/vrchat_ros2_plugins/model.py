@@ -4,6 +4,21 @@ from typing import NamedTuple
 import xml.etree.ElementTree as ET
 
 
+def scan_height(value, camera):
+    """Parse optional min,max in metres relative to base_footprint."""
+    if not value:
+        return None
+    if not camera:
+        raise ValueError("Depth scan height requires an RGB-D camera")
+    try:
+        bounds = tuple(map(float, value.split(",")))
+    except ValueError as exc:
+        raise ValueError("Expected depth_scan_height=min,max in metres") from exc
+    if len(bounds) != 2 or not all(map(math.isfinite, bounds)) or bounds[0] >= bounds[1]:
+        raise ValueError("Expected finite depth_scan_height=min,max with min < max")
+    return bounds
+
+
 class Camera(NamedTuple):
     mount: str
     width: int

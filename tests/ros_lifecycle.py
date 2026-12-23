@@ -14,6 +14,7 @@ from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 import rclpy
+from sensor_msgs.msg import LaserScan
 from simulation_interfaces.msg import Result, SimulatorFeatures
 from simulation_interfaces.srv import (
     GetSimulationState, GetSimulatorFeatures, ResetSimulation, SetSimulationState)
@@ -29,6 +30,8 @@ def exercise(sock, viewer=None):
     n = rclpy.create_node("lifecycle_test")
     cmd = n.create_publisher(TwistStamped, "/demo/cmd_vel", 1)
     odom, reports = [], []
+    depth_scans = []
+    n.create_subscription(LaserScan, "/front/depth/scan", depth_scans.append, 1)
     n.create_subscription(Odometry, "/demo/odom", lambda m: odom.append(m.pose.pose.position.x), 1)
     n.create_subscription(DiagnosticArray, "/diagnostics", lambda m: reports.extend(m.status), 1)
     state = n.create_client(GetSimulationState, "/vrchat/get_simulation_state")
@@ -125,6 +128,10 @@ def exercise(sock, viewer=None):
     set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
     stream = True
     until(ready)
+    until(lambda: bool(depth_scans))
+    scan = depth_scans[-1]
+    assert scan.header.frame_id == "vrchat_depth_scan"
+    assert 1.99 < scan.ranges[len(scan.ranges)//2] < 2.01
 
     def scan_status():
         return {v.key: v.value for v in reports[-1].values}
@@ -198,7 +205,7 @@ if __name__ == "__main__":
         rclpy.init()
         launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
                   "model_file:=" + str(path), "osc_port:=19000",
-                  "listen_port:=19001", "pose_port:=19010"]
+                  "listen_port:=19001", "pose_port:=19010", "depth_scan_height:=0.20,0.40"]
         if viewer:
             launch.append(viewer + ":=true")
         with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as log:

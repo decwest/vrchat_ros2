@@ -19,7 +19,7 @@ class Desktop(unittest.TestCase):
                               '<vrchat drive="differential" menu="Test"/></robot>')
         self.args = SimpleNamespace(model=self.model, name="test", image="test:local",
                                     namespace="/vrchat", spout="VRCSender1", dry_run=False,
-                                    rviz=False, rviz_panel=False)
+                                    rviz=False, rviz_panel=False, depth_scan_height=None)
 
     def plan(self, pose, ns="/vrchat"):
         return bringup.commands(self.model, SimpleNamespace(pose=pose), "test:local",
@@ -43,6 +43,18 @@ class Desktop(unittest.TestCase):
         for ns in ("", "/", "foo//bad", "foo bar", "1bad"):
             with self.assertRaises(ValueError):
                 self.plan(False, ns)
+
+    def test_height_band(self):
+        args = (self.model, SimpleNamespace(pose=True, camera="/camera"), "demo",
+                "test", "/vrchat", "sender")
+        create, _ = bringup.commands(*args, depth_scan_height=(.2, .4))
+        self.assertIn("depth_scan_height:=0.2,0.4", create)
+        for pair in ((1, 1), (.5, .1), (0, float("inf")), (float("nan"), 0)):
+            with self.assertRaises(ValueError):
+                bringup.commands(*args, depth_scan_height=pair)
+        args[1].camera = ""
+        with self.assertRaises(ValueError):
+            bringup.commands(*args, depth_scan_height=(.2, .4))
 
     def test_dry_run_has_no_side_effects(self):
         self.args.dry_run = True

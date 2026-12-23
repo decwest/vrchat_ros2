@@ -55,6 +55,7 @@ def setup(context):
     # Force the managed path even when a parent launch file declares managed=false.
     args = {key: arg(key) for key in ("osc_host", "osc_port", "listen_host", "listen_port", "pose_port")}
     args.update(model_file=str(path), service_namespace=prefix.rstrip("/"), managed="true")
+    args["depth_scan_height"] = arg("depth_scan_height")
     panel = arg("rviz_panel") == "true"
     if panel or arg("rviz") == "true":
         get_package_share_directory("rviz2")
@@ -87,6 +88,8 @@ def generate_launch_description():
         DeclareLaunchArgument("rviz_panel", default_value="false", choices=["true", "false"],
                               description="Open RViz with the optional simulation interfaces panel"),
         DeclareLaunchArgument("service_namespace", default_value="/vrchat"),
+        DeclareLaunchArgument("depth_scan_height", default_value="",
+                              description="Optional min,max metres above base_footprint"),
         DeclareLaunchArgument("spout", default_value="VRCSender1", description="Native Windows sender"),
         DeclareLaunchArgument("osc_host", default_value="127.0.0.1"),
         DeclareLaunchArgument("osc_port", default_value="9000"),
