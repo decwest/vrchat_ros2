@@ -18,7 +18,8 @@ class Viewer(unittest.TestCase):
         vm = config["Visualization Manager"]
         self.assertEqual(vm["Global Options"]["Fixed Frame"], "odom")
         topics = [d["Topic"] for d in vm["Displays"] if "Topic" in d]
-        self.assertEqual([t["Value"] for t in topics], ["/right/scan", "/front/points"])
+        self.assertEqual([t["Value"] for t in topics],
+                         ["/right/scan", "/front/depth/scan", "/front/points"])
         self.assertTrue(all(t["Reliability Policy"] == "Best Effort" for t in topics))
 
     def test_sensor_free(self):

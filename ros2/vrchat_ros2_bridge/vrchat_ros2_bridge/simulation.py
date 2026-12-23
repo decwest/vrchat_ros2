@@ -208,7 +208,9 @@ class Simulation(AvatarLink, Controller):
         values = dict(state=s.state.name, ready=str(not issue), external=str(s.external),
                       last_fault=s.fault, lock_age_s=age(s.lock_at))
         if self.scan_pub is not None:
-            values["scan_age_s"] = age(max((v[0] for v in self.rays.samples if v), default=-math.inf))
+            latest, statistics = self.rays.statistics(now)
+            values["scan_age_s"] = age(latest)
+            values.update(statistics)
         if s.pose_required:
             values["pose_age_s"] = age(s.pose_at)
         if s.camera:

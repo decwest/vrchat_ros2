@@ -31,7 +31,9 @@ class AvatarLink:
         self.sock.setblocking(False)
         self.scan_pub = None
         if self.declare_parameter("enable_scan", True).value:
-            self.scan_pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
+            # Reliable, volatile, keep only the newest scan. RViz can initially
+            # request reliable delivery before it loads the sensor QoS settings.
+            self.scan_pub = self.create_publisher(LaserScan, "scan", 1)
         self.locked = False
         self.in_bounds = False
         self.get_logger().info(f"OSC -> {self.target}, listening on {bind}:{listen}")

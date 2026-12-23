@@ -47,7 +47,7 @@ ros2 launch vrchat_ros2_examples vrchat.launch.py model_file:=/path/to/package/u
 ## 表示と操作
 
 - 固定座標系は `odom`、追従対象は `base_footprint` です。機体はROSのオドメトリに基づいて表示されます。Unity固有の材質や表情は再現しません。
-- `RobotModel` は `robot_description` を購読します。距離計とRGB-Dが設定された場合だけ、URDFのトピックに合わせて `LaserScan` と `PointCloud2` が追加されます。起動直後に信頼性の警告が出たら、`ros2 topic info -v <トピック名>` で最終的な購読が `BEST_EFFORT` になったか確認します。
+- `RobotModel` は `robot_description` を購読します。LiDAR付きなら `Scan`（オレンジ）、RGB-D付きなら `Depth scan`（水色）と `RGB-D`（色付き点群）が追加されます。[2種類のスキャンの違い](sensors.md)を確認してください。`ros2 topic info -v <トピック名>` でスキャンの送信側が `RELIABLE`、RViz2側が `BEST_EFFORT` の組み合わせは通信可能です。
 - 操作パネル使用時は左側をSimulatorに割り当てます。表示項目を変更するときは `Panels → Add New Panel → Displays` から追加できます。
 
 1. Servicesタブで4サービスの接続先を確認します。既定は `/vrchat` で、`--namespace` または `service_namespace` で変更できます。同じ名前空間に複数のサーバーを置かないでください。

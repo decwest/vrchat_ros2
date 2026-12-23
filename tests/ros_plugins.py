@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -17,9 +18,10 @@ from sensor_msgs.msg import LaserScan, CameraInfo
 
 from test_profile import castella
 from vrchat_ros2_bridge.osc import packet, messages, PREFIX
-from vrchat_ros2_plugins.observation import packets, RGB_BYTES, DEPTH_BYTES
+from vrchat_ros2_plugins.observation import packets
 from vrchat_ros2_plugins.pose import Observation, Pose
 from vrchat_ros2_plugins.profile import configure, read_profile
+from vrchat_ros2_plugins.model import camera_from_urdf
 
 
 def check(path):
@@ -31,6 +33,11 @@ def check(path):
     node.create_subscription(Odometry, p.odom, odom.append, 1)
     node.create_subscription(LaserScan, p.scan, scans.append, qos_profile_sensor_data)
     if p.camera:
+        camera = camera_from_urdf(path.read_bytes())
+        depth = struct.pack("<f", 2.) * (camera.width * camera.height)
+        rgb = bytes(3 * camera.width * camera.height)
+        depth_scans = []
+        node.create_subscription(LaserScan, p.camera + "/depth/scan", depth_scans.append, 1)
         node.create_subscription(CameraInfo, p.camera + "/depth/camera_info",
                                  images.append, qos_profile_sensor_data)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -43,7 +50,10 @@ def check(path):
             deadline = time.monotonic() + 35
             tick = 0
             while not (odom and odom[-1].pose.pose.position.x > .01 and scans
-                       and (images or not p.camera) and osc.get(PREFIX + "Z", 0.) > 0):
+                       and (not p.camera or (len(depth_scans) >= 3 and
+                            any(i.header.stamp == s.header.stamp
+                                for i in images[-10:] for s in depth_scans[-10:])))
+                       and osc.get(PREFIX + "Z", 0.) > 0):
                 if time.monotonic() > deadline or process.poll() is not None:
                     raise TimeoutError((len(odom), len(scans), len(images), osc))
                 tick += 1
@@ -55,7 +65,7 @@ def check(path):
                 sock.sendto(packet("R09_Ratio", .5), ("127.0.0.1", 19001))
                 if p.camera:
                     obs = Observation(tick, Pose(0., 0., 0.), .1)
-                    for data in packets(obs, bytes(4 * RGB_BYTES), bytes(4 * DEPTH_BYTES)):
+                    for data in packets(obs, rgb, depth):
                         sock.sendto(data, ("127.0.0.1", 19010))
                 for _ in range(5):
                     rclpy.spin_once(node, timeout_sec=.004)
@@ -68,7 +78,11 @@ def check(path):
             assert scans[-1].header.frame_id == p.laser and scans[-1].ranges[9] == 2.5
             assert (odom[-1].pose.pose.position.y > 0) == (p.drive == "omni")
             if p.camera:
-                assert images[-1].width == 160 and images[-1].height == 120
+                assert (images[-1].width, images[-1].height) == (camera.width, camera.height)
+                scan = depth_scans[-1]
+                assert scan.header.frame_id == camera.mount
+                assert len(scan.ranges) > 1 and 1.99 < min(scan.ranges) < 2.01
+                assert depth_scans[0].header.stamp != scan.header.stamp
             print("PASS: ROS/OSC round trip", p)
         finally:
             process.send_signal(signal.SIGINT)

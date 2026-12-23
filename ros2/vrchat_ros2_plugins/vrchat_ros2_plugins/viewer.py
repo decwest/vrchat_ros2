@@ -39,6 +39,9 @@ def configuration(profile, panel=False, namespace="/vrchat"):
         add("LaserScan", "Scan", Topic=sensor(profile.scan), Style="Points",
             **{"Size (Pixels)": 5, "Color Transformer": "FlatColor", "Color": "255; 176; 60"})
     if profile.camera:
+        add("LaserScan", "Depth scan", Topic=sensor(profile.camera + "/depth/scan"),
+            Style="Points", **{"Size (Pixels)": 5, "Color Transformer": "FlatColor",
+                               "Color": "0; 220; 255"})
         add("PointCloud2", "RGB-D", Topic=sensor(profile.camera + "/points"),
             Style="Points", **{"Size (Pixels)": 3, "Color Transformer": "RGB8"})
     return {"Panels": [dock], "Visualization Manager": {

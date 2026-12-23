@@ -9,7 +9,7 @@ from .model import camera_from_urdf
 DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni"}
 OPTICAL = "vrchat_camera_optical_frame"
 CAMERA_TOPICS = ("color/image_raw", "depth/image_raw", "color/camera_info",
-                 "depth/camera_info", "points", "front_points")
+                 "depth/camera_info", "points", "front_points", "depth/scan")
 
 
 @dataclass(frozen=True)

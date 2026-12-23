@@ -105,8 +105,9 @@ def exercise(sock, viewer=None):
     until(lambda: all(c.service_is_ready() for c in (state, change, reset, features))
           and odom and cmd.get_subscription_count() and values.get("OSC"), 30)
     if viewer:
-        until(lambda: any(info.node_name == "rviz" for info in
-                          n.get_subscriptions_info_by_topic("/front/points")), 30)
+        for topic in ("/front/points", "/front/depth/scan", "/right/scan"):
+            until(lambda: any(info.node_name == "rviz" for info in
+                              n.get_subscriptions_info_by_topic(topic)), 30)
         if viewer == "rviz_panel":
             expected = {c.srv_name for c in (state, change, reset, features)}
             until(lambda: expected.issubset({
@@ -124,6 +125,14 @@ def exercise(sock, viewer=None):
     set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
     stream = True
     until(ready)
+
+    def scan_status():
+        return {v.key: v.value for v in reports[-1].values}
+
+    assert scan_status()["scan_state"] == "waiting"
+    echo("R09_Ratio", .5)
+    until(lambda: scan_status()["scan_state"] == "stale")
+    assert scan_status()["scan_unknown"] == "19" and ready()
     set_state(1)
     drive(.55)
     set_state(2)
@@ -182,7 +191,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         path = Path(folder) / "demo.urdf"
         robot = castella()
-        configure(robot, "Demo", rgbd="front")
+        configure(robot, "Demo", lidar="right", rgbd="front")
         ET.ElementTree(robot).write(path)
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)

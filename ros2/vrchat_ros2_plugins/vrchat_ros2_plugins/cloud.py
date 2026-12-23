@@ -2,6 +2,37 @@
 import numpy as np
 
 
+class DepthScan:
+    """Project the two central rows into the camera mount's XY plane."""
+
+    def __init__(self, camera):
+        self.camera = camera
+        f = camera.width / (2 * np.tan(camera.hfov / 2))
+        # Image columns increase rightwards, ROS yaw increases leftwards.
+        slope = ((camera.width - 1) / 2 - np.arange(camera.width)) / f
+        self.scale = np.hypot(1., slope)
+        angle = np.arctan(slope)
+        self.half = float(angle[0])
+        # Symmetric angular bins, no finer than the central pixel spacing.
+        mid = max(1, int(self.half * f))
+        self.step = self.half / mid
+        self.count = 2 * mid + 1
+        self.bins = np.rint(angle / self.step).astype(int) + mid
+        self.maximum = float(camera.far * self.scale[0])
+
+    def ranges(self, depth):
+        c = self.camera
+        z = np.frombuffer(depth, dtype="<f4").reshape(c.height, c.width)
+        rows = z[c.height//2-1:c.height//2+1]
+        valid = np.isfinite(rows) & (rows >= c.near) & (rows <= c.far)
+        nearest = np.where(valid, rows, np.inf).min(axis=0)
+        result = np.full(self.count, np.inf)
+        np.minimum.at(result, self.bins, nearest * self.scale)
+        # Invalid depth does not demonstrate clear space.
+        result[~np.isfinite(result)] = np.nan
+        return result.tolist()
+
+
 def front_covered(depth, width, height, near, far):
     """Require usable depth across the centre, even if the floor is visible."""
     z = np.frombuffer(depth, dtype="<f4").reshape(height, width)

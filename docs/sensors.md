@@ -11,7 +11,39 @@
 
 [Phase 5の前方監視](front_monitor.md)では、19方向のOSC受信をWindows側で計測し、継続して更新されるRGB-Dの点群をNav2の減速・停止判断に使います。
 
-## 現行の2D距離計
+## Phase 7.5　2種類のLaserScan
+
+[一括起動](lifecycle.md)でセンサー付き機体のURDFを渡します。既存のRGB-D付きHybridはそのまま使えます。ROS 2のイメージは更新してください。
+
+| 入力 | PR2 | カステラちゃん（共通Xacroの例） | RViz2 |
+|---|---|---|---|
+| VRCRaycast | `/base_scan` | `/lrf_1/scan` | Scan・オレンジ |
+| RGB-D | `/vrchat/camera/depth/scan` | `/camera_2/depth/scan` | Depth scan・水色 |
+
+距離計のみに対応したBurgerなどでは上段だけを使用します。両スキャンともReliable、Volatile、履歴1件で、Best Effortの購読にも対応します。画像と点群のQoSは従来どおりです。
+
+### 静止中の観測
+
+RGB-D付きの機体では、モデルに設定したカメラの新しい深度画像ごとに中央2行をカメラ取付リンクのXY平面へ投影します。画像の右が負角、左が正角です。各等角度区間で最も近い有効点までの平面距離を採用します。画素の奥行き上限は光軸方向の値なので、斜めの測距値はこれを超えることがあります。無効な方向はNaNです。深度画像と同じタイムスタンプを使い、入力が止まれば配信も止まります。
+
+PR2は水平画角90°、160×120で125方向です。頭部の傾きもTFに含まれます。台座と観測高さや向きが異なり、床や天井が映る場合があります。点群や台座LiDARを自動で置き換えたり、Nav2の停止判定に混ぜたりはしません。
+
+### 距離計の診断
+
+一括起動したコンテナ内で次を実行します。後半2行はPR2の例です。
+
+```bash
+source install/setup.bash
+ros2 run vrchat_ros2_bridge sim status
+ros2 topic echo /base_scan --once
+ros2 topic hz /vrchat/camera/depth/scan
+```
+
+`/diagnostics` の `scan_state` は初回受信前が `waiting`、直近の更新が期限内なら `receiving`、期限切れなら `stale` です。`scan_hits`、`scan_misses`、`scan_unknown` は順に有限距離、最大距離相当、未受信・期限切れ・近すぎる方向の数です。合計は19です。静止中は `/base_scan` が届かずechoが待ち続ける場合があります。
+
+更新停止だけでは通信断と静止を区別できません。`scan_age_s` と `scan_ttl_s`（既定0.25秒）を比較し、機体の固定応答 `lock_age_s` や、カメラ搭載時の `depth_age_s` も確認してください。セッションの `ready` は全方向に有効な距離があることを保証しません。
+
+## VRCRaycastの2D距離計
 
 [Editorの生成処理](../unity/VRChatROS2/Editor/RobotInstaller.cs)は `laser_link` に19本のRayを取り付けます。計測対象は `Hit Worlds` のコライダーです。見えている面とコライダーの位置は異なる場合があります。
 

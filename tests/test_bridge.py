@@ -68,6 +68,21 @@ class ScanTests(unittest.TestCase):
         self.assertAlmostEqual(scan.ANGLE_MIN + 9 * scan.ANGLE_STEP, 0)
         self.assertIsNone(self.rays.take(1.01))
 
+    def test_scan_diagnostics_do_not_consume_or_refresh_samples(self):
+        self.assertEqual(self.rays.statistics(0)[1]["scan_state"], "waiting")
+        self.beam(0, 1.)
+        self.beam(1, .5)
+        self.beam(2, 0.)
+        _, stats = self.rays.statistics(1.25)
+        self.assertEqual((stats["scan_state"], stats["scan_hits"], stats["scan_misses"],
+                          stats["scan_unknown"]), ("receiving", "1", "1", "17"))
+        self.assertEqual(self.rays.take(1.25)[1], 2.5)
+        last, stats = self.rays.statistics(1.26)
+        self.assertEqual((last, stats["scan_state"], stats["scan_unknown"]), (1., "stale", "19"))
+        self.assertIsNone(self.rays.take(1.26))
+        self.rays.clear()
+        self.assertEqual(self.rays.statistics(2)[1]["scan_state"], "waiting")
+
     def test_expiry_and_avatar_reset(self):
         self.beam(9, 0.1)
         self.beam(10, 0.2, 1.3)

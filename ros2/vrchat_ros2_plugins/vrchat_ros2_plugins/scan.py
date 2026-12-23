@@ -37,11 +37,28 @@ class ScanBuffer:
         self.samples[index] = (now, distance if distance >= MIN_RANGE else math.nan)
         self.changed = True
 
-    def take(self, now):
-        if not self.changed:
-            return None
-        self.changed = False
+    def snapshot(self, now):
         return [
             item[1] if item and 0 <= now - item[0] <= self.ttl else math.nan
             for item in self.samples
         ]
+
+    def statistics(self, now):
+        ranges = self.snapshot(now)
+        hits = sum(math.isfinite(r) for r in ranges)
+        misses = sum(math.isinf(r) for r in ranges)
+        last = max((item[0] for item in self.samples if item), default=-math.inf)
+        if not math.isfinite(last):
+            state = "waiting"
+        elif not 0 <= now - last <= self.ttl:
+            state = "stale"
+        else:
+            state = "receiving"
+        return last, dict(scan_state=state, scan_hits=str(hits), scan_misses=str(misses),
+                          scan_unknown=str(COUNT - hits - misses), scan_ttl_s=str(self.ttl))
+
+    def take(self, now):
+        if not self.changed:
+            return None
+        self.changed = False
+        return self.snapshot(now)

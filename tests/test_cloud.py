@@ -10,6 +10,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ros2/vrchat_ros2_p
 
 @unittest.skipUnless(importlib.util.find_spec("numpy"), "point clouds require NumPy")
 class ProjectionTests(unittest.TestCase):
+    def test_depth_scan(self):
+        import numpy as np
+        from vrchat_ros2_plugins.cloud import DepthScan
+        from vrchat_ros2_plugins.model import Camera
+        for w, h in ((80, 60), (160, 120)):
+            c = Camera("head", w, h, math.pi/2, .1, 8.)
+            proj = DepthScan(c)
+            z = np.full((h, w), 2., dtype="<f4")
+            ranges = proj.ranges(z.tobytes())
+            self.assertTrue(all(map(math.isfinite, ranges)))
+            self.assertAlmostEqual(proj.step * (len(ranges)-1), 2 * proj.half)
+            self.assertAlmostEqual(ranges[0], 2 / math.cos(proj.half))
+            z[:] = np.nan
+            z[h//2-1, 0] = 1.
+            z[h//2, 0] = 3.
+            z[h//2, -1] = 4.
+            z[h//2-2, w//2] = 1.
+            z[h//2, 5:9] = [0., .05, np.inf, 9.]
+            ranges = proj.ranges(z.tobytes())
+            self.assertAlmostEqual(ranges[-1], 1 / math.cos(proj.half))
+            self.assertAlmostEqual(ranges[0], 4 / math.cos(proj.half))
+            self.assertTrue(all(map(math.isnan, ranges[1:-1])))
+
     def test_front_strip(self):
         import numpy as np
         from vrchat_ros2_plugins.cloud import front_covered

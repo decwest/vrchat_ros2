@@ -8,10 +8,10 @@ from geometry_msgs.msg import PoseStamped
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
+from sensor_msgs.msg import CameraInfo, Image, LaserScan, PointCloud2, PointField
 
 from vrchat_ros2_plugins.observation import Assembler, HEIGHT, MAX_SIZE, RGB_BYTES, WIDTH, newer
-from vrchat_ros2_plugins.cloud import front_covered, xyzrgb
+from vrchat_ros2_plugins.cloud import DepthScan, front_covered, xyzrgb
 from vrchat_ros2_plugins.model import camera_from_urdf
 
 
@@ -65,6 +65,9 @@ class PosePublisher(Node):
         if not self.enable_camera:
             return
         self.info = camera_info(model=self.model)
+        if self.model:
+            self.projection = DepthScan(self.model)
+            self.depth_scan = self.create_publisher(LaserScan, "vrchat/camera/depth/scan", 1)
         self.cloud_pub = self.create_publisher(PointCloud2, "vrchat/camera/points", qos_profile_sensor_data)
         self.front_pub = self.create_publisher(PointCloud2, "vrchat/camera/front_points",
                                                qos_profile_sensor_data)
@@ -118,6 +121,16 @@ class PosePublisher(Node):
             images, infos = self.cameras[name]
             infos.publish(self.info)
             images.publish(image)
+        if self.model and self.depth_scan.get_subscription_count():
+            projection = self.projection
+            scan = LaserScan()
+            scan.header.stamp = pose.header.stamp
+            scan.header.frame_id = self.model.mount
+            scan.angle_min, scan.angle_max = -projection.half, projection.half
+            scan.angle_increment = projection.step
+            scan.range_min, scan.range_max = self.model.near, projection.maximum
+            scan.ranges = projection.ranges(depth)
+            self.depth_scan.publish(scan)
         front = (self.model and self.front_pub.get_subscription_count() and
                  front_covered(depth, self.info.width, self.info.height, self.model.near, self.model.far))
         regular = self.cloud_pub.get_subscription_count()
