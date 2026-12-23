@@ -6,11 +6,13 @@ TurtleBot3 Burger、WHILL CR2、カステラちゃんを共通の手順でPC版V
 
 以下はセンサーなしの例です。[Gazebo共通Xacroとセンサーの選択](plugins.md)では同じHybridメニューを使い、変換済みURDFからROS 2の走行方式も自動選択できます。
 
-Python 3.12、Unity 2022.3.22f1、Avatars SDK 3.10.7で確認しました。
+Python 3.12、Unity 2022.3.22f1、Avatars SDK 3.10.7で確認しました。WindowsのPowerShellで専用のPython環境を作ると、ほかのプロジェクトの依存関係に影響しません。以下は `python` がPython 3.12を指している場合の手順です。
 
 ```powershell
-python -m pip install numpy pymeshlab==2025.7.post1 xacro==2.2.0
-python samples/turtlebot3_burger.py ../robots-lite
+python -m venv ../burger-env
+$python = "../burger-env/Scripts/python.exe"
+& $python -m pip install numpy pymeshlab==2025.7.post1 xacro==2.2.0
+& $python samples/turtlebot3_burger.py ../robots-lite
 ```
 
 [サンプル](../samples/turtlebot3_burger.py)は[ROBOTISの固定リビジョン](https://github.com/ROBOTIS-GIT/turtlebot3/tree/0def6a8d61f169a5727846a6aa7d79ebf4406b0a/turtlebot3_description)からURDF、STL 4点、ライセンスをダウンロードし、各ファイルのSHA-256を確認して変換します。外部モデルはこのリポジトリに同梱しません。出力は `../robots-lite/turtlebot3_description/urdf/turtlebot3_burger.urdf` です。再実行時は新しい出力先を指定します。
@@ -18,6 +20,21 @@ python samples/turtlebot3_burger.py ../robots-lite
 1. Unityの作業用コピーに[パッケージ](../unity/VRChatROS2)を導入し、メニューに1枠空きのあるロボット未搭載のアバターを選びます。
 2. **Tools → VRChat ROS 2 → Create Hybrid avatar from mesh URDF** から変換後のURDFを選びます。元アバターを無効にし、別シーンに保存してPC向けBuild & Testを実行します。
 3. SDK Test Avatarsから装着し、**Expressions → Burger → 固定・実演 → 固定** を選びます。最初は機体メニューのOSCをオフにします。1階層戻って前進、旋回、STOPを試します。終了時は「追従に戻す」を選びます。
+
+## Unityを開く前にROS 2との接続経路を試す
+
+任意の確認手順です。上のPowerShellで距離計付きの機体を別の出力先に生成し、Docker DesktopのLinuxコンテナ内で模擬OSCと通信します。VRChatへのログインやアバター操作は不要です。
+
+```powershell
+& $python samples/turtlebot3_burger.py ../robots-scan --lidar
+docker build -t vrchat-ros2:desktop .
+$model = (Resolve-Path ../robots-scan/turtlebot3_description/urdf/turtlebot3_burger.urdf).Path
+docker run --rm -v "${model}:/model.urdf:ro" vrchat-ros2:desktop bash -c 'source install/setup.bash && check_urdf /model.urdf && python3 tests/ros_plugins.py /model.urdf'
+```
+
+`PASS: ROS/OSC round trip` が出れば前進指令、オドメトリ、OSC出力、模擬距離計の読み取りまで通っています。この検査には距離計が必要です。Unityでも距離計を使うときは `robots-scan` 側のURDFを選び、[一括起動](lifecycle.md)にも同じファイルを渡します。
+
+2026年12月23日に新規の作業コピーとPython 3.12.14の仮想環境から両方の生成を確認しました。どちらも154,434三角形から29,994三角形に削減され、距離計付きはLyricalで上の検査に合格しました。
 
 ## 手元のモデルを同じ方法で変換する
 
