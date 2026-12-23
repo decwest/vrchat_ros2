@@ -43,8 +43,11 @@ def main():
         pub.publish(m)
 
     def check():
-        if latest is None or time.monotonic()-latest[0] > .25 or pub.get_subscription_count() != 1:
-            raise RuntimeError("Need fresh odometry and a single cmd_vel subscriber")
+        age = math.inf if latest is None else time.monotonic() - latest[0]
+        subscribers = pub.get_subscription_count()
+        if age > .25 or subscribers != 1:
+            raise RuntimeError(f"Need fresh odometry and a single cmd_vel subscriber: "
+                               f"odom_age={age:.3f}s, subscribers={subscribers}")
         if node.count_publishers("cmd_vel") != 1:
             raise RuntimeError("Stop other cmd_vel publishers")
         if max(abs(latest[1]), abs(latest[2])) > 2.2:

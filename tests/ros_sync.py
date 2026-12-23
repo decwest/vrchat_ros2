@@ -38,7 +38,12 @@ def run(sock, route):
 
 
 if __name__ == "__main__":
-    os.environ["ROS_DOMAIN_ID"] = "86"
+    # Keep the two-client trial separate from ros_plugins and its cmd_vel endpoint.
+    os.environ["ROS_DOMAIN_ID"] = "87"
+    if os.environ.get("ROS_DISTRO") == "humble":
+        os.environ["ROS_LOCALHOST_ONLY"] = "1"
+    else:
+        os.environ["ROS_AUTOMATIC_DISCOVERY_RANGE"] = "LOCALHOST"
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         host = socket.gethostbyname(socket.gethostname())
         sock.bind((host, 19002))
