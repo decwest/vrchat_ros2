@@ -75,6 +75,8 @@ def adapt(package):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--lidar", action="store_true", help="Use the base laser")
+    parser.add_argument("--rgbd", action="store_true", help="Render depth at the left wide camera")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         def git(*args):
@@ -84,7 +86,9 @@ def main():
         git("fetch", "--depth=1", URL, REVISION)
         git("checkout", REVISION, "--", "pr2_description")
         package = Path(tmp) / "pr2_description"
-        model = prepare(adapt(package), args.output, "pr2", "PR2", "omni", joint=posture())
+        model = prepare(adapt(package), args.output, "pr2", "PR2", "omni", joint=posture(),
+                        lidar="base_laser" if args.lidar else None,
+                        rgbd="wide_stereo_l_stereo_camera_sensor" if args.rgbd else None)
         dest = model.parent.parent
         shutil.copyfile(package / "package.xml", dest / "upstream-package.xml")
         (dest / "SOURCE.txt").write_text(

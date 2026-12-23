@@ -46,6 +46,30 @@ class Profiles(unittest.TestCase):
         self.assertEqual(len(robot.findall("gazebo/sensor")), 1)
         self.assertFalse(robot.findall("gazebo/plugin"))
 
+    def test_classic_ray_and_explicit_rgb_depth(self):
+        robot = castella()
+        ray = robot.find("gazebo/sensor")
+        ray.set("type", "ray")
+        ray.remove(ray.find("topic"))
+        ET.SubElement(ray, "pose").text = "0 0 0 0.0 0 0"
+        plugin = ET.SubElement(ray, "plugin", filename="libgazebo_ros_laser.so")
+        ET.SubElement(plugin, "topicName").text = "base_scan"
+        camera = robot.find("gazebo/sensor[@name='front']")
+        camera.set("type", "camera")
+        camera.remove(camera.find("topic"))
+        configure(robot, "PR2", lidar="left", rgbd="front")
+        p = read_profile(robot)
+        self.assertEqual((p.scan, p.camera, p.pose), ("base_scan", "vrchat/camera", True))
+        self.assertEqual(camera_from_urdf(ET.tostring(robot)).width, 160)
+        self.assertFalse(robot.findall(".//plugin"))
+
+    def test_reject_nonidentity_mount(self):
+        for pose in ("0 0 1 0 0 0", "0 0 0 0 nan 0", "0 0 0"):
+            robot = castella()
+            ET.SubElement(robot.find("gazebo/sensor"), "pose").text = pose
+            with self.assertRaises(ValueError):
+                configure(robot, "Demo", lidar="left")
+
     def test_optional(self):
         robot = castella()
         configure(robot, "NoSensors")

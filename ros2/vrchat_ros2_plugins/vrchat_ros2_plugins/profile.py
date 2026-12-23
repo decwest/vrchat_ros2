@@ -61,8 +61,13 @@ def _sensor(robot, name, kinds):
     if len(found) != 1:
         raise ValueError(f"Expected one {kinds} sensor named {name!r}")
     link, sensor = found[0]
-    if link not in {e.get("name") for e in robot.findall("link")} or sensor.find("pose") is not None:
-        raise ValueError(f"Mount {name} via a URDF link, without sensor/pose")
+    poses = sensor.findall("pose")
+    # Gazebo Classic often writes an explicit identity pose on a link-mounted sensor.
+    if poses and (len(poses) != 1 or poses[0].attrib or len(poses[0]) or
+                  list(map(float, (poses[0].text or "").split())) != [0.] * 6):
+        raise ValueError(f"Mount {name} via a URDF link, without a sensor offset")
+    if link not in {e.get("name") for e in robot.findall("link")}:
+        raise ValueError(f"Unknown mount for {name}")
     return link, sensor
 
 
@@ -136,17 +141,21 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
     if "OdometryPublisher" in systems:
         topic("odom", systems["OdometryPublisher"], "odom_topic")
     if lidar:
-        mount, sensor = _sensor(robot, lidar, ("lidar", "gpu_lidar"))
+        mount, sensor = _sensor(robot, lidar, ("lidar", "gpu_lidar", "ray"))
         if any(int(sensor.findtext(tag + "/scan/vertical/samples", "1")) != 1
                for tag in ("lidar", "ray")):
             raise ValueError("Only planar lidar is supported")
         p.set("laser", mount)
         topic("scan", sensor, "topic")
+        if sensor.get("type") == "ray" and "scan" not in p.attrib:
+            topic("scan", sensor, "plugin[@filename='libgazebo_ros_laser.so']/topicName")
         print(f"{lidar} -> 19 world rays, +/-90 degrees, 0.02..5 m")
     if pose or rgbd or "PosePublisher" in systems:
         p.set("pose", "spout")
     if rgbd:
-        mount, sensor = _sensor(robot, rgbd, ("rgbd_camera",))
+        mount, sensor = _sensor(robot, rgbd, ("rgbd_camera", "camera"))
+        if sensor.get("type") == "camera":
+            print(f"{rgbd}: synthesizing depth from Unity at the selected RGB camera")
         topic("camera", sensor, "topic")
         if "camera" not in p.attrib:
             p.set("camera", "vrchat/camera")

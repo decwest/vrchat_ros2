@@ -35,6 +35,26 @@ $model = "../robots-lite/pr2_description/urdf/pr2.urdf"
 
 Unityでは上記のHybrid作成メニューで `$model` のファイルを選びます。Expressions → PR2 からカステラちゃんと同じ全方向移動を使えます。肘を曲げて両手を少し内向きにした固定姿勢です。センサーや腕の制御は含みません。ROS 2から操作する場合は[一括起動](lifecycle.md)にも同じURDFを指定します。
 
+### PR2にLiDARとRGB-Dを追加する
+
+同じサンプルで `--lidar` と `--rgbd` を個別に選べます。両方を使う場合は次のように生成します。
+
+```powershell
+& $python -m pip install SpoutGL==0.1.2
+& $python samples/pr2.py ../pr2-sensors --lidar --rgbd
+$model = "../pr2-sensors/pr2_description/urdf/pr2.urdf"
+```
+
+UnityでこのURDFから別のHybridを作り、Build & Testで装着します。[RViz2用イメージ](rviz.md)を用意し、VRChat本体のOSCとSpout Streamを有効にしてから `& $python tools/bringup.py $model --rviz` を実行します。機体の固定後、PAUSEDのままで観測できます。
+
+| 観測 | 取り付け位置・仕様 | ROS 2 |
+|---|---|---|
+| LiDAR | `base_laser_link`、前方180°を10°間隔で19本、0.02〜5 m | `/base_scan` |
+| RGB-D | `wide_stereo_l_stereo_camera_frame`、水平90°、160×120、0.1〜8 m | `/vrchat/camera/color/image_raw`、`/vrchat/camera/depth/image_raw` |
+| 色付き点群 | `vrchat_camera_optical_frame` | `/vrchat/camera/points` |
+
+台座のGazebo Classic `ray` と頭部の広角左カメラを選択しています。深度は左カメラの視点でUnityが描画します。左右画像からの視差計算は行いません。LiDARは値が変わった方向だけOSCが届くため、静止時はスキャンが途切れることがあります。
+
 ### ほかのロボットにも固定姿勢を指定する
 
 `tools/prepare_robot.py` に例えば `--joint shoulder_joint:=0.6 --joint lift_joint:=0.10` を追加します。展開後の関節名を使い、回転はrad、直動はmで指定します。1件でも指定すると、全可動関節を固定します。未指定の独立関節はゼロ、mimic関節は連動元と倍率・オフセットから求めます。重複、範囲外、連動先への直接指定、未対応の関節形式はエラーになります。

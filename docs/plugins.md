@@ -41,12 +41,12 @@ python tools/shader_stream.py --spout VRCSender1 --urdf "$model" --publish 9010
 | `VelocityControl` | `topic` を継承。平面上の前後・左右・旋回を積分。 |
 | `OdometryPublisher` | `odom_topic` を継承。積分値を配信。TFは `odom → base_footprint` 固定。 |
 | `PosePublisher` または `--pose` | Spoutで観測した機体の平面姿勢と高さを `/vrchat/pose` に配信。全リンクの真値は取得しません。 |
-| `--lidar 名前` | `lidar` または平面の `gpu_lidar` 1台の取付リンクと `topic` を継承。VRCRaycastはワールドに対して±90°、19方向、0.02〜5 m。変化時のOSC出力を使用。 |
-| `--rgbd 名前` | `rgbd_camera` 1台の取付リンク、水平画角、トピック接頭辞を継承。80×60は維持、ほかは160×120。クリップ範囲は0.05〜8 mとの共通部分。アスペクト比が変わると垂直画角も変わります。姿勢も有効。 |
+| `--lidar 名前` | 平面の `lidar`、`gpu_lidar`、Gazebo Classicの `ray` から1台を選択。取付リンクと `topic` を継承し、`ray` で未指定の場合は `libgazebo_ros_laser.so` の `topicName` を参照。VRCRaycastはワールドに対して±90°、19方向、0.02〜5 m。変化時のOSC出力を使用。 |
+| `--rgbd 名前` | `rgbd_camera` または `camera` 1台の取付リンク、水平画角、トピック接頭辞を継承。深度はUnityで生成。80×60は維持、ほかは160×120。クリップ範囲は0.05〜8 mとの共通部分。アスペクト比が変わると垂直画角も変わります。姿勢も有効。 |
 
 システム名は `gz::sim::systems::` または `ignition::gazebo::systems::` から始まる完全名で指定します。未対応のプラグインは変換時に表示して除外します。対応する走行宣言がない機体は従来どおり差動走行で、`--drive omni` も指定できます。競合する走行指定はエラーです。既定トピックは `cmd_vel`（TwistStamped）、`odom`、`scan`、`vrchat/camera` です。Gazeboのメッセージ型、更新周期、共分散設定は引き継ぎません。
 
-センサーは名前で明示的に選び、姿勢は固定ジョイントで指定します。`sensor/pose` や多層LiDARは非対応です。カステラちゃんの例では `/model/castella/cmd_vel`、`/model/castella/odometry`、`/lrf_1/scan`、`/camera_2/depth/image_raw`、`/camera_2/points` などを使います。前方監視は自動起動しません。従来の `sync.launch.py` や `castella.launch.py` は同時起動しないでください。
+センサーは名前で明示的に選び、姿勢は固定ジョイントで指定します。`sensor/pose` は省略または属性なしの `0 0 0 0 0 0` のみ対応します。多層LiDARは非対応です。カステラちゃんの例では `/model/castella/cmd_vel`、`/model/castella/odometry`、`/lrf_1/scan`、`/camera_2/depth/image_raw`、`/camera_2/points` などを使います。前方監視は自動起動しません。従来の `sync.launch.py` や `castella.launch.py` は同時起動しないでください。
 
 ## センサー付きHybrid版のVRChat走行記録
 
