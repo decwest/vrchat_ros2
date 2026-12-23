@@ -43,6 +43,12 @@ ros2 topic hz /vrchat/camera/depth/scan
 
 更新停止だけでは通信断と静止を区別できません。`scan_age_s` と `scan_ttl_s`（既定0.25秒）を比較し、機体の固定応答 `lock_age_s` や、カメラ搭載時の `depth_age_s` も確認してください。セッションの `ready` は全方向に有効な距離があることを保証しません。
 
+### 静止時の検証条件
+
+LyricalのPR2 Sensors用URDFに、光軸方向2 mの平面を表す一定深度と、正面1方向のOSC応答（Ratio 0.4）を入力しました。機体をPAUSEDにした3秒間の模擬試験では、台座のスキャンは1件、頭部の深度スキャンは83件（各125方向）でした。これは入力頻度に依存する例です。全画素を無効にすると深度スキャンの全方向がNaNになり、入力停止後は再配信されませんでした。VRChat内の実測値とは区別してください。
+
+Docker内の `python3 tests/ros_plugins.py` は同じ深度の連続フレームから新しいスキャンが生成されることを検査します。`python3 tests/ros_lifecycle.py` は台座の値が期限切れになることを検査します。`--viewer rviz` または `--viewer rviz_panel` を後者に追加すると対応するGUIの購読と終了も確認できます。
+
 ## VRCRaycastの2D距離計
 
 [Editorの生成処理](../unity/VRChatROS2/Editor/RobotInstaller.cs)は `laser_link` に19本のRayを取り付けます。計測対象は `Hit Worlds` のコライダーです。見えている面とコライダーの位置は異なる場合があります。
