@@ -1,5 +1,6 @@
 """Launch a managed Hybrid session. A Windows host owns Spout and the VRChat UI."""
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -18,6 +19,19 @@ from launch.substitutions import LaunchConfiguration
 from vrchat_ros2_plugins.lifecycle import service_prefix
 from vrchat_ros2_plugins.profile import read_profile
 from vrchat_ros2_plugins.viewer import configuration
+
+
+def rviz_environment():
+    # On Lyrical a DDS worker can still be running as RViz unloads plugins.
+    # Keep the distribution's Fast DDS RMW loaded for this process only.
+    library = Path("/opt/ros/lyrical/lib/librmw_fastrtps_cpp.so")
+    if (sys.platform != "linux" or os.getenv("ROS_DISTRO") != "lyrical"
+            or os.getenv("LD_PRELOAD") or not library.is_file()):
+        return {}
+    from rclpy.utilities import get_rmw_implementation_identifier
+    if get_rmw_implementation_identifier() != "rmw_fastrtps_cpp":
+        return {}
+    return {"LD_PRELOAD": str(library)}
 
 
 def setup(context):
@@ -59,7 +73,7 @@ def setup(context):
         actions.extend([
             RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup)])),
             Node(package="rviz2", executable="rviz2", arguments=["-d", str(config)],
-                 output="screen"),
+                 additional_env=rviz_environment(), output="screen"),
         ])
     actions.append(IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(share / "launch/robot.launch.py")), launch_arguments=args.items()))

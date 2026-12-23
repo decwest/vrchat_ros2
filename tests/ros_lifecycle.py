@@ -1,4 +1,5 @@
 """Exercise real ROS services against an in-process Hybrid OSC and Spout peer."""
+import argparse
 import os
 from pathlib import Path
 import signal
@@ -24,7 +25,7 @@ from vrchat_ros2_plugins.pose import Observation, Pose
 from vrchat_ros2_plugins.profile import configure
 
 
-def exercise(sock):
+def exercise(sock, viewer=None):
     n = rclpy.create_node("lifecycle_test")
     cmd = n.create_publisher(TwistStamped, "/demo/cmd_vel", 1)
     odom, reports = [], []
@@ -103,6 +104,13 @@ def exercise(sock):
 
     until(lambda: all(c.service_is_ready() for c in (state, change, reset, features))
           and odom and cmd.get_subscription_count() and values.get("OSC"), 30)
+    if viewer:
+        until(lambda: any(info.node_name == "rviz" for info in
+                          n.get_subscriptions_info_by_topic("/front/points")), 30)
+        if viewer == "rviz_panel":
+            expected = {c.srv_name for c in (state, change, reset, features)}
+            until(lambda: expected.issubset({
+                name for name, _ in n.get_client_names_and_types_by_node("rviz", "/")}), 20)
     assert get() == 2
     assert not any(name.startswith("/gzserver/") for name, _ in n.get_service_names_and_types())
     f = call(features, GetSimulatorFeatures.Request()).features.features
@@ -166,6 +174,10 @@ def exercise(sock):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--viewer", choices=("rviz", "rviz_panel"),
+                        help="Optional GUI regression test, requires a display")
+    viewer = parser.parse_args().viewer
     os.environ["ROS_DOMAIN_ID"] = "88"
     with tempfile.TemporaryDirectory() as folder, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         path = Path(folder) / "demo.urdf"
@@ -175,12 +187,25 @@ if __name__ == "__main__":
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)
         rclpy.init()
-        proc = subprocess.Popen(["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
-                                 "model_file:=" + str(path), "osc_port:=19000",
-                                 "listen_port:=19001", "pose_port:=19010"])
-        try:
-            exercise(sock)
-        finally:
-            proc.send_signal(signal.SIGINT)
-            proc.wait(timeout=20)
-            rclpy.try_shutdown()
+        launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
+                  "model_file:=" + str(path), "osc_port:=19000",
+                  "listen_port:=19001", "pose_port:=19010"]
+        if viewer:
+            launch.append(viewer + ":=true")
+        with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as log:
+            proc = subprocess.Popen(launch, stdout=log if viewer else None, stderr=subprocess.STDOUT)
+            try:
+                exercise(sock, viewer)
+            finally:
+                proc.send_signal(signal.SIGINT)
+                proc.wait(timeout=20)
+                rclpy.try_shutdown()
+                if viewer:
+                    log.seek(0)
+                    output = log.read()
+                    print(output)
+            if viewer:
+                # ros2 launch may return zero even if a non-required RViz process crashed.
+                assert any("[rviz2-" in line and "process has finished cleanly" in line
+                           for line in output.splitlines()), "RViz did not exit cleanly"
+                print("PASS: RViz subscriptions and shutdown", viewer)
