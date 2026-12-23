@@ -4,7 +4,7 @@
   <version>0.0.1</version>
   <description>Transport and coordinate conversion between ROS 2 and VRChat.</description>
   <maintainer email="47899069+decwest@users.noreply.github.com">decwest</maintainer>
-  <license>Unspecified</license>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>

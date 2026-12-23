@@ -11,4 +11,5 @@ if(WIN32)
           DESTINATION share/${PROJECT_NAME}/tools)
 endif()
 
+install(FILES LICENSE DESTINATION share/${PROJECT_NAME})
 ament_package()

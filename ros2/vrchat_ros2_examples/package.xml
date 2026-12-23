@@ -4,7 +4,7 @@
   <version>0.0.1</version>
   <description>Example robot descriptions for the vrchat_ros2 project.</description>
   <maintainer email="47899069+decwest@users.noreply.github.com">decwest</maintainer>
-  <license>Unspecified</license>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <exec_depend>ament_index_python</exec_depend>

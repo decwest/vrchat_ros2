@@ -1,5 +1,7 @@
 # vrchat_ros2
 
+このリポジトリの自作コードとドキュメントは [MIT License](LICENSE) で配布します。外部のロボットモデル、アバター、Unity、VRChat SDKなどには各提供元の利用条件が適用されます。任意の[RViz2操作パネル](https://github.com/decwest/q_simulation_interfaces)は別プロジェクトで、Apache-2.0です。
+
 URDFで記述した移動ロボットを既存のVRChatワールドに持ち込み、ROS 2から走らせるためのプロジェクトです。Gazeboで使っている機体記述、コントローラー、Nav2のノードを共用し、実験者と参加者が同じワールドでロボットを観察できることを目指します。
 
 **[TurtleBot3 Burgerを試す](docs/mesh_robots.md)** · [Hybrid版の操作](docs/hybrid.md) · [センサー付きカステラちゃん](docs/castella.md)

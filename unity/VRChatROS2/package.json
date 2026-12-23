@@ -2,5 +2,6 @@
   "name": "dev.decwest.vrchat-ros2",
   "displayName": "VRChat ROS 2",
   "version": "0.0.1",
+  "license": "MIT",
   "description": "Editor tools and avatar assets for robots described in ROS 2."
 }
