@@ -97,7 +97,22 @@ docker run --rm -it --name mesh-robot vrchat-ros2:mesh bash -c 'source install/s
 
 3機種でUnityの描画と[HybridCheck](../tests/unity/HybridCheck.cs)を確認しました。BurgerとWHILLはSDK Build & Testで作ったローカル版をPC版VRChatで走行させました。両機種とも他の参加者からの見え方は未確認です。
 
-PR2はUnityのBuild & Test、Lyricalのcheck_urdf、RViz2表示、固定TF 87本、模擬OSCでの全方向走行指令と指令途絶停止まで確認しました。VRChat内での走行と他者からの見え方は未検証です。
+PR2はUnityのBuild & Test、Lyricalのcheck_urdf、RViz2表示、固定TF 87本、模擬OSCでの全方向走行指令と指令途絶停止を確認しました。
+
+### 2026-12-23　PC版VRChatでのPR2走行
+
+SDK Test AvatarsのPR2 Hybridで、着用者がStandalone（機体のOSCオフ）の固定・前進・横移動・旋回・追従復帰を確認しました。続いて同じURDFを使い、Docker Desktop上のROS 2 Lyricalで[一括起動](lifecycle.md)しました。外部制御と固定の応答を待って再生し、前進・後退・左移動・右移動・左旋回・右旋回を着用者がすべて目視しました。他者側の表示は未検証です。
+
+並進は0.20 m/s、旋回は30°/sを各2秒間指令し、動作間に1.8秒の停止を入れました。以下はROS 2の速度指令を積分したオドメトリです。センサーなしのため、ワールド内での移動量は独立に測定していません。
+
+| 動作直後 | 前方 x | 左方 y | ヨー角 |
+|---|---:|---:|---:|
+| 前進 | 0.4068 m | 0 m | 0° |
+| 左移動（前後往復後） | 0.0061 m | 0.4054 m | 0° |
+| 左旋回（左右往復後） | 0.0061 m | −0.0030 m | 60.817° |
+| 右旋回（リセット前） | 0.0061 m | −0.0030 m | 0.747° |
+
+一時停止してリセットするとオドメトリが原点に戻りました。停止時にVRChatから `VRCROS_Lock=false` と `VRCROS_External=false` を受信し、コンテナを終了しました。
 
 ### 2026-12-20　PC版VRChatでの走行
 
