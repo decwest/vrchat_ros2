@@ -33,6 +33,42 @@ python tools/shader_stream.py --list-spout
 python tools/shader_stream.py --spout VRCSender1 --urdf "$model" --publish 9010
 ```
 
+## センサー選択をURDFに保存する
+
+Gazeboの `<gazebo reference="..."><sensor name="...">` に取付先、トピック、測距範囲、カメラの画角などを一度だけ記述します。VRChatで使うセンサーの名前と配信設定は `<robot>` 直下に1つだけ置けます。以下はカステラちゃんの例です。
+
+```xml
+<vrchat_sensors lidar="lrf_1" rgbd="camera_2" scan_ttl="0.25">
+  <depth_scan min_height="0.20" max_height="0.40"/>
+</vrchat_sensors>
+```
+
+- LiDARとカメラはそれぞれ省略可能です。未指定の機器は従来の `--lidar`、`--rgbd` でも選べます。異なる名前の二重指定はエラーです。
+- `scan_ttl` は各レイの値を保持する秒数です。既定は0.25秒で、LiDARが必要です。Gazeboの `update_rate` とは独立です。
+- `depth_scan` はRGB-Dが必要です。高さは `base_footprint` 基準のメートル値で、省略時は中央2行を使います。[起動時の上書きとTF](sensors.md#床からの高さでdepth-scanを絞る)も参照してください。
+
+### Xacroで切り替える
+
+[カステラちゃん用の設定](../samples/castella_sensors.xacro)を `castella.urdf.xacro` と同じ場所に置き、後者の `</robot>` の直前に次の行を追加します。通常の展開では追加設定が出力されず、`vrchat:=true` のときだけ有効です。
+
+```xml
+<xacro:include filename="castella_sensors.xacro"/>
+```
+
+```powershell
+python -X utf8 tools/prepare_robot.py ../ytlab_castella/ytlab_castella_modules/urdf/castella.urdf.xacro ../shared --name castella --menu Castella --xacro --xacro-arg enable_hesai:=false --xacro-arg vrchat:=true
+python tools/bringup.py ../shared/ytlab_castella_modules/urdf/castella.urdf --dry-run
+```
+
+[Burger](../samples/burger.urdf.xacro)は `--lidar` で内部的に `vrchat_lidar:=true` を指定します。PR2では次のコマンドで展開後のURDFに同じ形式の設定を追加し、変換します。
+
+```powershell
+python samples/pr2.py ../shared --lidar --rgbd --depth-scan-height 0.20 0.40
+python tools/bringup.py ../shared/pr2_description/urdf/pr2.urdf --dry-run
+```
+
+変換後は `<vrchat>` に設定をまとめます。旧形式の変換済みURDFも従来の既定値で起動できます。新しい測距範囲を取り込むには元のURDF/Xacroから再変換し、ROS 2イメージも更新してください。センサーの選択や取付位置が同じで、測距範囲、保持時間、投影する高さだけを変える場合はアバターの再ビルドは不要です。
+
 ## 引き継ぐ設定と制約
 
 | Gazebo側の宣言 | Hybrid版での扱い |
@@ -47,6 +83,8 @@ python tools/shader_stream.py --spout VRCSender1 --urdf "$model" --publish 9010
 システム名は `gz::sim::systems::` または `ignition::gazebo::systems::` から始まる完全名で指定します。未対応のプラグインは変換時に表示して除外します。対応する走行宣言がない機体は従来どおり差動走行で、`--drive omni` も指定できます。競合する走行指定はエラーです。既定トピックは `cmd_vel`（TwistStamped）、`odom`、`scan`、`vrchat/camera` です。Gazeboのメッセージ型、更新周期、共分散設定は引き継ぎません。
 
 センサーは名前で明示的に選び、姿勢は固定ジョイントで指定します。`sensor/pose` は省略または属性なしの `0 0 0 0 0 0` のみ対応します。多層LiDARは非対応です。カステラちゃんの例では `/model/castella/cmd_vel`、`/model/castella/odometry`、`/lrf_1/scan`、`/camera_2/depth/image_raw`、`/camera_2/points` などを使います。前方監視は自動起動しません。従来の `sync.launch.py` や `castella.launch.py` は同時起動しないでください。
+
+LiDARの `lidar/range` または `ray/range` の `min`、`max` を読み、0.02〜5 mとの共通部分をLaserScanの有効範囲にします。範囲指定がなければ0.02〜5 mです。重なりのない範囲や片側だけの指定は拒否します。角度、サンプル数、分解能、ノイズ設定は引き継ぎません。
 
 ## センサー付きHybrid版のVRChat走行記録
 
