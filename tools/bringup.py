@@ -20,8 +20,9 @@ def commands(model, profile, image, name, namespace, spout, *, rviz=False, panel
              depth_scan_height=None):
     """Use a fixed in-container path and pass all user values as individual arguments."""
     if depth_scan_height is not None:
-        height = ",".join(map(str, depth_scan_height))
-        scan_height(height, profile.camera)
+        height = "center" if depth_scan_height == "center" else ",".join(map(str, depth_scan_height))
+        if height != "center":
+            scan_height(height, profile.camera)
     if not image or image.startswith("-"):
         raise ValueError("Specify a local Docker image")
     flags = ["--init", "--stop-signal", "SIGINT", "--name", name,
@@ -76,6 +77,11 @@ def run(args):
     print(f"{model.name} ({profile.drive}), OSC relay 9001 -> 19001, "
           f"Spout: {args.spout if reader else 'off'}", flush=True)
     if args.dry_run:
+        if profile.laser:
+            print(f"{profile.scan}: {profile.scan_min}..{profile.scan_max} m, TTL {profile.scan_ttl} s")
+        if profile.camera:
+            height = args.depth_scan_height or profile.depth_scan_height or "center"
+            print(f"{profile.camera}/depth/scan: {height}")
         for cmd in (reader, create):
             if cmd:
                 print(subprocess.list2cmdline(cmd))
@@ -141,7 +147,10 @@ def main():
     parser.add_argument("--rviz-panel", action="store_true", help="Also load the experimental control panel")
     parser.add_argument("--name", default="vrchat-ros2")
     parser.add_argument("--namespace", default="/vrchat")
-    parser.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
+    depth = parser.add_mutually_exclusive_group()
+    depth.add_argument("--depth-scan-center", dest="depth_scan_height", action="store_const",
+                       const="center", help="Override the URDF height band with the center rows")
+    depth.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
                         help="Select RGB-D points by height above base_footprint in metres")
     parser.add_argument("--spout", default="VRCSender1")
     parser.add_argument("--dry-run", action="store_true")

@@ -49,6 +49,8 @@ class Desktop(unittest.TestCase):
                 "test", "/vrchat", "sender")
         create, _ = bringup.commands(*args, depth_scan_height=(.2, .4))
         self.assertIn("depth_scan_height:=0.2,0.4", create)
+        create, _ = bringup.commands(*args, depth_scan_height="center")
+        self.assertIn("depth_scan_height:=center", create)
         for pair in ((1, 1), (.5, .1), (0, float("inf")), (float("nan"), 0)):
             with self.assertRaises(ValueError):
                 bringup.commands(*args, depth_scan_height=pair)

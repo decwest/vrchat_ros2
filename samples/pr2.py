@@ -39,13 +39,21 @@ def color(stem):
     return "graphite"
 
 
-def adapt(package):
+def adapt(package, lidar=False, rgbd=False, height=None):
     # ROS 1 nested includes cannot use the ament index on a standalone PC.
     for path in package.rglob("*.xacro"):
         text = path.read_text(encoding="utf-8")
         path.write_text(text.replace("$(find pr2_description)", package.as_posix()), encoding="utf-8")
     doc = xacro.process_file(str(package / "robots/pr2.urdf.xacro"))
     robot = ET.fromstring(doc.toxml())
+    if lidar or rgbd:
+        sensors = ET.SubElement(robot, "vrchat_sensors")
+        if lidar:
+            sensors.set("lidar", "base_laser")
+        if rgbd:
+            sensors.set("rgbd", "wide_stereo_l_stereo_camera_sensor")
+        if height:
+            ET.SubElement(sensors, "depth_scan", min_height=str(height[0]), max_height=str(height[1]))
     for material in robot.findall("material"):
         robot.remove(material)
     for name, rgb in COLORS.items():
@@ -77,7 +85,11 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--lidar", action="store_true", help="Use the base laser")
     parser.add_argument("--rgbd", action="store_true", help="Render depth at the left wide camera")
+    parser.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
+                        help="Store a default height band in metres for --rgbd")
     args = parser.parse_args()
+    if args.depth_scan_height and not args.rgbd:
+        parser.error("--depth-scan-height requires --rgbd")
     with tempfile.TemporaryDirectory() as tmp:
         def git(*args):
             subprocess.run(["git", *args], cwd=tmp, check=True)
@@ -86,9 +98,8 @@ def main():
         git("fetch", "--depth=1", URL, REVISION)
         git("checkout", REVISION, "--", "pr2_description")
         package = Path(tmp) / "pr2_description"
-        model = prepare(adapt(package), args.output, "pr2", "PR2", "omni", joint=posture(),
-                        lidar="base_laser" if args.lidar else None,
-                        rgbd="wide_stereo_l_stereo_camera_sensor" if args.rgbd else None)
+        source = adapt(package, args.lidar, args.rgbd, args.depth_scan_height)
+        model = prepare(source, args.output, "pr2", "PR2", "omni", joint=posture())
         dest = model.parent.parent
         shutil.copyfile(package / "package.xml", dest / "upstream-package.xml")
         (dest / "SOURCE.txt").write_text(

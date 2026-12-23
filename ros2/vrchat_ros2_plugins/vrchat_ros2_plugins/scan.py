@@ -11,11 +11,19 @@ MIN_RANGE = 0.02
 _BEAM = re.compile(r"/avatar/parameters/VRCROS_R([0-9]{2})_Ratio")
 
 
+def validate_scan(ttl, minimum, maximum):
+    if not math.isfinite(ttl) or ttl <= 0:
+        raise ValueError("scan_ttl must be positive")
+    if not MIN_RANGE <= minimum < maximum <= MAX_RANGE:
+        raise ValueError(f"Expected {MIN_RANGE} <= scan_min < scan_max <= {MAX_RANGE}")
+
+
 class ScanBuffer:
-    def __init__(self, ttl=0.25):
-        if not math.isfinite(ttl) or ttl <= 0:
-            raise ValueError("scan_ttl must be positive")
+    def __init__(self, ttl=0.25, minimum=MIN_RANGE, maximum=MAX_RANGE):
+        validate_scan(ttl, minimum, maximum)
         self.ttl = ttl
+        self.minimum = minimum
+        self.maximum = maximum
         self.clear()
 
     def clear(self):
@@ -34,7 +42,11 @@ class ScanBuffer:
             return
         # SnapToEnd gives Ratio=1 on a miss. Zero / too close is not free space.
         distance = math.inf if value == 1 else value * MAX_RANGE
-        self.samples[index] = (now, distance if distance >= MIN_RANGE else math.nan)
+        if distance < self.minimum:
+            distance = math.nan
+        elif distance > self.maximum:
+            distance = math.inf
+        self.samples[index] = (now, distance)
         self.changed = True
 
     def snapshot(self, now):

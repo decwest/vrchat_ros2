@@ -1,4 +1,5 @@
 """Gazebo declarations and VRChat selection must agree before Unity import."""
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -9,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ros2/vrchat_ros2_plugins"))
 from vrchat_ros2_plugins.model import camera_from_urdf
 from vrchat_ros2_plugins.profile import configure, read_profile
+from vrchat_ros2_plugins.scan import ScanBuffer
 
 
 def castella():
@@ -32,6 +34,49 @@ def castella():
 
 
 class Profiles(unittest.TestCase):
+    def test_sensor_defaults(self):
+        robot = castella()
+        robot.append(ET.fromstring("""<vrchat_sensors lidar="left" rgbd="front" scan_ttl="0.5">
+          <depth_scan min_height="-0.1" max_height="0.5"/></vrchat_sensors>"""))
+        robot.find("gazebo/sensor").append(ET.fromstring(
+            "<lidar><range><min>0.1</min><max>30</max></range></lidar>"))
+        configure(robot, "Demo")
+        p = read_profile(robot)
+        self.assertIsNone(robot.find("vrchat_sensors"))
+        self.assertEqual((p.scan, p.camera, p.depth_scan_height), ("/left/scan", "/front", "-0.1,0.5"))
+        self.assertEqual((p.scan_min, p.scan_max, p.scan_ttl), (.1, 5., .5))
+
+    def test_filtered_classic_range(self):
+        robot = castella()
+        sensor = robot.find("gazebo/sensor")
+        sensor.set("type", "ray")
+        sensor.append(ET.fromstring("<ray><range><min>0</min><max>2.5</max></range></ray>"))
+        configure(robot, "Demo", lidar="left")
+        p = read_profile(robot)
+        self.assertEqual((p.scan_min, p.scan_max), (.02, 2.5))
+        rays = ScanBuffer(p.scan_ttl, p.scan_min, p.scan_max)
+        for i, ratio in enumerate([.001, .5, .6, 1.]):
+            rays.update(f"/avatar/parameters/VRCROS_R{i:02}_Ratio", ratio, 0.)
+        self.assertTrue(math.isnan(rays.snapshot(0)[0]))
+        self.assertEqual(rays.snapshot(0)[1:4], [2.5, float("inf"), float("inf")])
+
+    def test_invalid_sensor_settings(self):
+        for xml in ('<vrchat_sensors/><vrchat_sensors/>', '<vrchat_sensors ttl="1"/>',
+                    '<vrchat_sensors lidar="left"/>', '<vrchat_sensors scan_ttl="nan"/>',
+                    '<vrchat_sensors><depth_scan min_height="0" max_height="1"/></vrchat_sensors>',
+                    '<vrchat_sensors rgbd="front"><depth_scan min_height="0"/></vrchat_sensors>',
+                    '<vrchat_sensors rgbd="front"><depth_scan min_height="1" max_height="0"/></vrchat_sensors>'):
+            robot = castella()
+            robot.extend(ET.fromstring(f"<robot>{xml}</robot>"))
+            with self.subTest(xml=xml), self.assertRaises(ValueError):
+                configure(robot, "Demo", lidar="right")
+        for low, high in (("0", "nan"), ("5", "6"), ("0", ".01"), ("2", "1")):
+            robot = castella()
+            robot.find("gazebo/sensor").append(ET.fromstring(
+                f"<lidar><range><min>{low}</min><max>{high}</max></range></lidar>"))
+            with self.assertRaises(ValueError):
+                configure(robot, "Demo", lidar="left")
+
     def test_selection(self):
         robot = castella()
         configure(robot, "Demo", lidar="right", rgbd="front")
@@ -116,7 +161,11 @@ class Profiles(unittest.TestCase):
             self.assertEqual(robot.findtext("gazebo/plugin/left_joint"), "wheel_left_joint")
             self.assertAlmostEqual(float(robot.findtext(
                 "gazebo/sensor/lidar/scan/horizontal/min_angle")), -1.57079633)
-            configure(robot, "Burger", lidar="lds")
+            self.assertIsNone(robot.find("vrchat_sensors"))
+            selected = ET.fromstring(xacro.process_file(str(dest), mappings={"vrchat_lidar": "true"}).toxml())
+            self.assertEqual(ET.tostring(selected.find("gazebo/sensor")), ET.tostring(robot.find("gazebo/sensor")))
+            robot = selected
+            configure(robot, "Burger")
             profile = read_profile(robot)
             self.assertEqual(profile.drive, "differential")
             self.assertEqual((profile.command, profile.odom), ("/cmd_vel", "/odom"))

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 import re
 import xml.etree.ElementTree as ET
 
-from .model import camera_from_urdf
+from .model import camera_from_urdf, scan_height
+from .scan import MAX_RANGE, MIN_RANGE, validate_scan
 
 
 DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni"}
@@ -21,6 +22,10 @@ class Profile:
     scan: str
     pose: bool
     camera: str
+    scan_min: float = MIN_RANGE
+    scan_max: float = MAX_RANGE
+    scan_ttl: float = 0.25
+    depth_scan_height: str = ""
 
 
 def read_profile(robot):
@@ -52,7 +57,51 @@ def read_profile(robot):
         active.extend(camera + "/" + suffix for suffix in CAMERA_TOPICS)
     if len({s.lstrip("/") for s in active}) != len(active):
         raise ValueError("Duplicate robot topics")
-    return Profile(p.get("drive"), command, odom, laser, scan, pose, camera)
+    if not laser and {"scan_min", "scan_max", "scan_ttl"}.intersection(p.attrib):
+        raise ValueError("Scan settings require a lidar")
+    minimum = float(p.get("scan_min", MIN_RANGE))
+    maximum = float(p.get("scan_max", MAX_RANGE))
+    ttl = float(p.get("scan_ttl", 0.25))
+    validate_scan(ttl, minimum, maximum)
+    height = p.get("depth_scan_height", "")
+    scan_height(height, camera)
+    return Profile(p.get("drive"), command, odom, laser, scan, pose, camera,
+                   minimum, maximum, ttl, height)
+
+
+def _selection(robot, p, lidar, rgbd):
+    """Resolve source-only references without copying Gazebo calibration."""
+    configs = robot.findall("vrchat_sensors")
+    if not configs:
+        return lidar, rgbd
+    config = configs[0]
+    if (len(configs) != 1 or set(config.attrib) - {"lidar", "rgbd", "scan_ttl"}
+            or len(config) > 1 or (len(config) and config[0].tag != "depth_scan")
+            or any(not value.strip() for value in config.attrib.values())):
+        raise ValueError("Invalid or duplicate vrchat_sensors")
+    for key, selected in (("lidar", lidar), ("rgbd", rgbd)):
+        if selected and key in config.attrib and selected != config.get(key):
+            raise ValueError(f"--{key} conflicts with vrchat_sensors")
+    if "scan_ttl" in config.attrib:
+        p.set("scan_ttl", config.get("scan_ttl"))
+    if len(config):
+        band = config[0]
+        if len(band) or set(band.attrib) != {"min_height", "max_height"}:
+            raise ValueError("depth_scan requires min_height and max_height")
+        p.set("depth_scan_height", f"{band.get('min_height')},{band.get('max_height')}")
+    return lidar or config.get("lidar"), rgbd or config.get("rgbd")
+
+
+def _range(sensor):
+    ranges = sensor.findall("lidar/range") + sensor.findall("ray/range")
+    if not ranges:
+        return MIN_RANGE, MAX_RANGE
+    if len(ranges) != 1 or any(len(ranges[0].findall(k)) != 1 for k in ("min", "max")):
+        raise ValueError("Expected one lidar range with min and max")
+    low, high = (float(ranges[0].findtext(k)) for k in ("min", "max"))
+    if not 0 <= low < high < float("inf") or low >= MAX_RANGE or high <= MIN_RANGE:
+        raise ValueError("Invalid lidar range or no overlap with VRCRaycast")
+    return max(low, MIN_RANGE), min(high, MAX_RANGE)
 
 
 def _sensor(robot, name, kinds):
@@ -123,6 +172,7 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
     if robot.find("vrchat") is not None:
         raise ValueError("Use the original URDF, not a prepared profile")
     p = ET.SubElement(robot, "vrchat", menu=menu, drive=drive or inferred or "differential")
+    lidar, rgbd = _selection(robot, p, lidar, rgbd)
 
     def topic(key, element, field):
         value = element.findtext(field)
@@ -149,7 +199,10 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
         topic("scan", sensor, "topic")
         if sensor.get("type") == "ray" and "scan" not in p.attrib:
             topic("scan", sensor, "plugin[@filename='libgazebo_ros_laser.so']/topicName")
-        print(f"{lidar} -> 19 world rays, +/-90 degrees, 0.02..5 m")
+        minimum, maximum = _range(sensor)
+        p.set("scan_min", str(minimum))
+        p.set("scan_max", str(maximum))
+        print(f"{lidar} -> 19 world rays, +/-90 degrees, {minimum}..{maximum} m")
     if pose or rgbd or "PosePublisher" in systems:
         p.set("pose", "spout")
     if rgbd:

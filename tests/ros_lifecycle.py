@@ -31,6 +31,8 @@ def exercise(sock, viewer=None):
     cmd = n.create_publisher(TwistStamped, "/demo/cmd_vel", 1)
     odom, reports = [], []
     depth_scans = []
+    lasers = []
+    n.create_subscription(LaserScan, "/right/scan", lasers.append, 1)
     n.create_subscription(LaserScan, "/front/depth/scan", depth_scans.append, 1)
     n.create_subscription(Odometry, "/demo/odom", lambda m: odom.append(m.pose.pose.position.x), 1)
     n.create_subscription(DiagnosticArray, "/diagnostics", lambda m: reports.extend(m.status), 1)
@@ -137,7 +139,10 @@ def exercise(sock, viewer=None):
         return {v.key: v.value for v in reports[-1].values}
 
     assert scan_status()["scan_state"] == "waiting"
+    assert float(scan_status()["scan_ttl_s"]) == .35
     echo("R09_Ratio", .5)
+    until(lambda: bool(lasers))
+    assert (lasers[-1].range_min, lasers[-1].range_max, lasers[-1].ranges[9]) == (.125, 3., 2.5)
     until(lambda: scan_status()["scan_state"] == "stale")
     assert scan_status()["scan_unknown"] == "19" and ready()
     set_state(1)
@@ -198,14 +203,18 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         path = Path(folder) / "demo.urdf"
         robot = castella()
-        configure(robot, "Demo", lidar="right", rgbd="front")
+        robot.append(ET.fromstring("""<vrchat_sensors lidar="right" rgbd="front" scan_ttl="0.35">
+            <depth_scan min_height="0.20" max_height="0.40"/></vrchat_sensors>"""))
+        robot.find("gazebo/sensor[@name='right']").append(ET.fromstring(
+            "<lidar><range><min>0.125</min><max>3</max></range></lidar>"))
+        configure(robot, "Demo")
         ET.ElementTree(robot).write(path)
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)
         rclpy.init()
         launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
                   "model_file:=" + str(path), "osc_port:=19000",
-                  "listen_port:=19001", "pose_port:=19010", "depth_scan_height:=0.20,0.40"]
+                  "listen_port:=19001", "pose_port:=19010"]
         if viewer:
             launch.append(viewer + ":=true")
         with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as log:

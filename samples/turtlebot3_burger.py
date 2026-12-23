@@ -42,7 +42,7 @@ def main():
         shared = Path(__file__).with_name("burger.urdf.xacro")
         model = prepare(shutil.copyfile(shared, source / "urdf" / shared.name),
                         args.output, "turtlebot3_burger", "Burger",
-                        expand=True, lidar="lds" if args.lidar else None)
+                        expand=True, xacro_arg=["vrchat_lidar:=true"] if args.lidar else [])
         package = model.parent.parent
         (package / "LICENSE").write_bytes((source / "LICENSE").read_bytes())
         (package / "SOURCE.txt").write_text(

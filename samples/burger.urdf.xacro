@@ -2,6 +2,10 @@
 <!-- Place beside ROBOTIS turtlebot3_burger.urdf. Both backends expand this file. -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="turtlebot3_burger">
   <xacro:include filename="turtlebot3_burger.urdf"/>
+  <xacro:arg name="vrchat_lidar" default="false"/>
+  <xacro:if value="$(arg vrchat_lidar)">
+    <vrchat_sensors lidar="lds" scan_ttl="0.25"/>
+  </xacro:if>
   <gazebo>
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
       <left_joint>wheel_left_joint</left_joint>

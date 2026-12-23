@@ -1,4 +1,5 @@
 """Exercise the shared profile with loopback OSC and simulated Spout packets."""
+import math
 import os
 from pathlib import Path
 import signal
@@ -76,12 +77,18 @@ def check(path):
                         break
                 time.sleep(.02)
             assert scans[-1].header.frame_id == p.laser and scans[-1].ranges[9] == 2.5
+            assert math.isclose(scans[-1].range_min, p.scan_min, rel_tol=1e-6)
+            assert math.isclose(scans[-1].range_max, p.scan_max, rel_tol=1e-6)
             assert (odom[-1].pose.pose.position.y > 0) == (p.drive == "omni")
             if p.camera:
                 assert (images[-1].width, images[-1].height) == (camera.width, camera.height)
                 scan = depth_scans[-1]
-                assert scan.header.frame_id == camera.mount
-                assert len(scan.ranges) > 1 and 1.99 < min(scan.ranges) < 2.01
+                if p.depth_scan_height:
+                    assert scan.header.frame_id == "vrchat_depth_scan"
+                    assert any(math.isfinite(r) for r in scan.ranges)
+                else:
+                    assert scan.header.frame_id == camera.mount
+                    assert len(scan.ranges) > 1 and 1.99 < min(scan.ranges) < 2.01
                 assert depth_scans[0].header.stamp != scan.header.stamp
             print("PASS: ROS/OSC round trip", p)
         finally:

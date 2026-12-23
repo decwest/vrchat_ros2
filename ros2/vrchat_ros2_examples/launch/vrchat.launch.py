@@ -89,7 +89,7 @@ def generate_launch_description():
                               description="Open RViz with the optional simulation interfaces panel"),
         DeclareLaunchArgument("service_namespace", default_value="/vrchat"),
         DeclareLaunchArgument("depth_scan_height", default_value="",
-                              description="Optional min,max metres above base_footprint"),
+                              description="Empty inherits URDF, center uses central rows, or min,max metres above base_footprint"),
         DeclareLaunchArgument("spout", default_value="VRCSender1", description="Native Windows sender"),
         DeclareLaunchArgument("osc_host", default_value="127.0.0.1"),
         DeclareLaunchArgument("osc_port", default_value="9000"),

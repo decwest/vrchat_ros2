@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Include inside the robot element of castella.urdf.xacro. -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:arg name="vrchat" default="false"/>
+  <xacro:if value="$(arg vrchat)">
+    <vrchat_sensors lidar="lrf_1" rgbd="camera_2" scan_ttl="0.25">
+      <depth_scan min_height="0.20" max_height="0.40"/>
+    </vrchat_sensors>
+  </xacro:if>
+</robot>

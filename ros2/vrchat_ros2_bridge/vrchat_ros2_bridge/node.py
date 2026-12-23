@@ -24,7 +24,10 @@ class AvatarLink:
         listen = self.declare_parameter("listen_port", 9001).value
         self.compensate_yaw = self.declare_parameter("compensate_yaw", False).value
         self.frame = self.declare_parameter("scan_frame", "laser_link").value
-        self.rays = scan.ScanBuffer(self.declare_parameter("scan_ttl", 0.25).value)
+        self.rays = scan.ScanBuffer(
+            self.declare_parameter("scan_ttl", 0.25).value,
+            self.declare_parameter("scan_min", scan.MIN_RANGE).value,
+            self.declare_parameter("scan_max", scan.MAX_RANGE).value)
         self.target = (socket.gethostbyname(host), port)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((bind, listen))
@@ -68,8 +71,8 @@ class AvatarLink:
         msg.angle_min = scan.ANGLE_MIN
         msg.angle_increment = scan.ANGLE_STEP
         msg.angle_max = scan.ANGLE_MIN + (scan.COUNT - 1) * scan.ANGLE_STEP
-        msg.range_min = scan.MIN_RANGE
-        msg.range_max = scan.MAX_RANGE
+        msg.range_min = self.rays.minimum
+        msg.range_max = self.rays.maximum
         msg.ranges = ranges
         self.scan_pub.publish(msg)
 
