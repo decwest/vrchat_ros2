@@ -6,11 +6,11 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 [![Watch a ROS 2 robot drive in TSUKUYOMI](docs/_static/tsukuyomi.jpg)](docs/_static/vrchat_ros2-demo.mp4)
 
-**[Watch the demo](docs/_static/vrchat_ros2-demo.mp4)** · 39.5 seconds · Silent MP4 · 15.4 MB
+**[Watch the demo](docs/_static/vrchat_ros2-demo.mp4)** · 31.5 seconds · Silent MP4 · 15.2 MB
 
-Filmed in [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b) (opening and closing scenes).
+Opening scenes filmed in [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).
 
-At 0:10, compare PR2's motion in VRChat with the live point cloud in RViz2. At 0:31, see how to [reuse your Gazebo model](docs/guide/robots.md#your-own-robot) with supported drive and sensor settings.
+At 0:10, compare PR2's motion in VRChat with the live point cloud in RViz2.
 
 ## Start here
 
