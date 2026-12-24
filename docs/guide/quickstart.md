@@ -8,11 +8,11 @@ Use Windows, PC VRChat, Git, Python 3.12 and an avatar project managed by VRChat
 
 Check that `python --version` prints Python 3.12. If it opens the Microsoft Store or prints only `Python`, replace `python` in the environment creation command with `py -3.12` or the full path to your Python 3.12 executable.
 
-From PowerShell, clone the development branch and create an isolated Python environment.
+From PowerShell, clone the repository and create an isolated Python environment. If you already have a development checkout, open PowerShell in its root and start at the `python -m venv` line.
 
 ```powershell
-git clone --branch prototype/diffbot-osc https://github.com/decwest/vrchat_ros2.git
-cd vrchat_ros2
+git clone https://github.com/decwest/vrchat_ros2.git
+Set-Location vrchat_ros2
 python -m venv ../burger-env
 $py = "../burger-env/Scripts/python.exe"
 & $py -m pip install numpy pymeshlab==2025.7.post1 xacro==2.2.0
@@ -20,6 +20,8 @@ $py = "../burger-env/Scripts/python.exe"
 $model = "../robots-lite/turtlebot3_description/urdf/turtlebot3_burger.urdf"
 & $py tools/bringup.py $model --dry-run
 ```
+
+Keep this PowerShell window open. The next examples reuse `$py` and `$model`.
 
 The sample fetches pinned ROBOTIS files, checks their hashes and simplifies the visual meshes. Keep the generated package together. The dry run should show differential drive, LiDAR targeting the world and Spout off. Use a fresh output directory to regenerate a model.
 

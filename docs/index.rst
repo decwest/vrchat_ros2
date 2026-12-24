@@ -14,7 +14,7 @@ vrchat_ros2
 **Documentation** |release| · PC VRChat · ROS 2 Lyrical, Jazzy and Humble
 
 Start with :doc:`TurtleBot3 Burger <guide/quickstart>` for a first drive.
-Choose :doc:`PR2 <guide/robots>` for a head-mounted RGB-D camera and a base laser.
+Choose :doc:`PR2 <guide/robots>` for a head-mounted RGB-D camera and a base laser, then :doc:`view the point cloud in RViz2 <guide/sensors>`.
 To adapt your own robot, start with the :doc:`plugin catalog <guide/catalog>`.
 
 .. toctree::
@@ -41,6 +41,7 @@ To adapt your own robot, start with the :doc:`plugin catalog <guide/catalog>`.
    guide/experiments
    guide/troubleshooting
    guide/credits
+   license
 
 What does the simulation cover?
 -------------------------------

@@ -1,6 +1,6 @@
 # Run a ROS 2 session
 
-Use one controller at a time. Stop any standalone OSC relay or Pilot process before starting the managed session.
+Start from [a local test avatar](quickstart.md) that you can already drive. Release the anchor before switching to ROS 2. Use one controller at a time. Stop any standalone OSC relay or Pilot process before starting the managed session.
 
 ## Start paused
 
@@ -11,6 +11,13 @@ docker build -t vrchat-ros2:desktop .
 ```
 
 In PC VRChat, wear your Hybrid avatar, enable OSC in the VRChat action menu and stand still. For a pose or RGB-D build, enable **Spout Stream** on the stream camera and include your avatar in the camera view. The lens can be hidden. Burger with only a laser needs no Spout receiver.
+
+If you reopened PowerShell, restore the paths first. For Burger, run these commands from the repository root before starting the launcher.
+
+```powershell
+$py = "../burger-env/Scripts/python.exe"
+$model = "../robots-lite/turtlebot3_description/urdf/turtlebot3_burger.urdf"
+```
 
 Use the same URDF you imported into Unity. In the [first drive](quickstart.md) PowerShell session, run the following command and leave it open.
 

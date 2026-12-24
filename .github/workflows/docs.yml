@@ -1,9 +1,10 @@
 name: Documentation
 on:
+  workflow_dispatch:
   push:
-    paths: ['LICENSE', 'docs/**', 'README.md', '.github/workflows/docs.yml']
+    paths: ['LICENSE', 'docs/**', '.github/check_manual.py', 'README.md', '.github/workflows/docs.yml']
   pull_request:
-    paths: ['LICENSE', 'docs/**', 'README.md', '.github/workflows/docs.yml']
+    paths: ['LICENSE', 'docs/**', '.github/check_manual.py', 'README.md', '.github/workflows/docs.yml']
 permissions:
   contents: read
 jobs:
@@ -18,7 +19,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r docs/requirements.txt
-      - run: python -m sphinx -W --keep-going -b html docs docs/_build/html
+      - run: python -m sphinx -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
+      - run: python .github/check_manual.py docs/_build/html
       - name: Verify the still image and reject video files
         run: |
           test -s docs/_static/tsukuyomi.jpg
@@ -29,3 +31,27 @@ jobs:
             echo "Keep video files outside the release repository."
             exit 1
           fi
+      - name: Package the manual for Pages
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/_build/html
+
+  deploy:
+    needs: manual
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Deploy the manual
+        id: deployment
+        uses: actions/deploy-pages@v4

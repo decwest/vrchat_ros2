@@ -2,7 +2,7 @@
 
 Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Unity editor tool builds the robot into your avatar from a URDF. You can use the VRChat Expressions menu, send velocity commands over OSC, or inspect the robot's RGB-D point cloud in RViz2. The world needs no modifications.
 
-**Development preview** · Windows PC VRChat · [ROS 2 integration tests](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml) · [MIT](LICENSE)
+**Development preview** · PC VRChat on Windows · [Documentation](#documentation) · [ROS 2 integration tests](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml) · [MIT](LICENSE)
 
 ![A mobile robot at the red torii gate in TSUKUYOMI](docs/_static/tsukuyomi.jpg)
 
@@ -12,7 +12,9 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 1. [Drive TurtleBot3 Burger](docs/guide/quickstart.md) in a local SDK test avatar. No avatar upload or external controller is required for the first drive.
 2. [Connect ROS 2](docs/guide/session.md) with Docker Desktop and WSL 2. Start paused, check the connection, then send a short velocity command.
-3. [Add sensors to PR2](docs/guide/robots.md) or reuse your own Gazebo URDF/Xacro. [Select which players to observe](docs/guide/visibility.md) when building the avatar.
+3. [Add sensors to PR2](docs/guide/robots.md) and [view the point cloud in RViz2](docs/guide/sensors.md#rviz2). [Select which players to observe](docs/guide/visibility.md) when building the avatar.
+
+Have a Gazebo model? [Prepare your own URDF or Xacro](docs/guide/robots.md#your-own-robot) and check the [supported plugins](docs/guide/catalog.md) before importing it into Unity.
 
 | Robot | Motion | Example |
 |---|---|---|
@@ -23,7 +25,7 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 ## Documentation
 
-[Plugin catalog](docs/guide/catalog.md) · [Motion and odometry](docs/guide/motion.md) · [Sensor topics](docs/guide/sensors.md) · [Experiments](docs/guide/experiments.md) · [Troubleshooting](docs/guide/troubleshooting.md)
+[Plugin catalog](docs/guide/catalog.md) · [Motion and odometry](docs/guide/motion.md) · [Sensor topics](docs/guide/sensors.md) · [Observation targets](docs/guide/visibility.md) · [Experiments](docs/guide/experiments.md) · [Troubleshooting](docs/guide/troubleshooting.md)
 
 Build the searchable English manual from the repository root with Python 3.12 in PowerShell.
 

@@ -13,7 +13,7 @@ $model = "../pr2-sensors/pr2_description/urdf/pr2.urdf"
 & $py tools/bringup.py $model --dry-run
 ```
 
-Build the Hybrid avatar using this URDF. Enable OSC and Spout, then [start the session](session.md). Check `/base_scan` and `/vrchat/camera/points`. To include participants, choose [visibility targets](visibility.md) before building.
+Build the Hybrid avatar using this URDF. Enable OSC and Spout, then [start the session](session.md). Check `/base_scan` and `/vrchat/camera/points`. To see the colored point cloud, follow the [RViz2 setup](sensors.md#rviz2). To include participants, choose [visibility targets](visibility.md) before building.
 
 ## Castella
 

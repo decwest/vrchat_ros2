@@ -23,6 +23,4 @@ Install Unity, the VRChat SDK and your avatar separately. The Robot Avatar sampl
 
 ## Project license
 
-```{literalinclude} ../../LICENSE
-:language: text
-```
+The full MIT license is in `LICENSE` at the repository root. See the [source repository](https://github.com/decwest/vrchat_ros2).

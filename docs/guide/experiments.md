@@ -6,6 +6,7 @@
 |---|---|---|
 | ROS 2 integration | Lyrical, Jazzy and Humble CI with simulated OSC and image inputs | Behavior on each user's Windows machine |
 | PC VRChat driving | Burger, PR2, WHILL CR2 and Castella moved in live trials | Independent setup on a clean machine |
+| Fresh Unity project | The SDK sample avatar drove Burger and PR2 on the development PC. PR2 also supplied LiDAR and RGB-D data to ROS 2 and a colored point cloud in RViz2. | First-time setup on another PC |
 | Shared world | Friends observed Castella in standalone mode after an avatar reload | Consistency on late join and remote motion smoothness |
 | Local avatar sensing | A PR2 test build observed its wearer | Remote player detection |
 | Nav2 | Forward slowdown and stopping in a controlled trial | Route planning, avoidance and blind spots |
