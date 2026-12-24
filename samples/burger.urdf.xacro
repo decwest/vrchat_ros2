@@ -3,8 +3,13 @@
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="turtlebot3_burger">
   <xacro:include filename="turtlebot3_burger.urdf"/>
   <xacro:arg name="vrchat_lidar" default="false"/>
+  <xacro:arg name="observe_world" default="true"/>
+  <xacro:arg name="observe_self" default="false"/>
+  <xacro:arg name="observe_others" default="false"/>
   <xacro:if value="$(arg vrchat_lidar)">
-    <vrchat_sensors lidar="lds" scan_ttl="0.25"/>
+    <vrchat_sensors lidar="lds" scan_ttl="0.25">
+      <visibility world="$(arg observe_world)" self="$(arg observe_self)" others="$(arg observe_others)"/>
+    </vrchat_sensors>
   </xacro:if>
   <gazebo>
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">

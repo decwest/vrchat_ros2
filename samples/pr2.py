@@ -39,7 +39,7 @@ def color(stem):
     return "graphite"
 
 
-def adapt(package, lidar=False, rgbd=False, height=None):
+def adapt(package, lidar=False, rgbd=False, height=None, lidar_targets=None, rgbd_targets=None):
     # ROS 1 nested includes cannot use the ament index on a standalone PC.
     for path in package.rglob("*.xacro"):
         text = path.read_text(encoding="utf-8")
@@ -48,6 +48,10 @@ def adapt(package, lidar=False, rgbd=False, height=None):
     robot = ET.fromstring(doc.toxml())
     if lidar or rgbd:
         sensors = ET.SubElement(robot, "vrchat_sensors")
+        for key, targets in (("lidar", lidar_targets), ("rgbd", rgbd_targets)):
+            if targets:
+                ET.SubElement(sensors, "visibility", sensor=key, **{
+                    k: str(k in targets).lower() for k in ("world", "self", "others")})
         if lidar:
             sensors.set("lidar", "base_laser")
         if rgbd:
@@ -87,7 +91,12 @@ def main():
     parser.add_argument("--rgbd", action="store_true", help="Render depth at the left wide camera")
     parser.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
                         help="Store a default height band in metres for --rgbd")
+    for key in ("lidar", "rgbd"):
+        parser.add_argument(f"--{key}-targets", nargs="+", choices=("world", "self", "others"),
+                            help=f"Avatar build targets for --{key} (default: world)")
     args = parser.parse_args()
+    if (args.lidar_targets and not args.lidar) or (args.rgbd_targets and not args.rgbd):
+        parser.error("Target selection requires the corresponding --lidar or --rgbd")
     if args.depth_scan_height and not args.rgbd:
         parser.error("--depth-scan-height requires --rgbd")
     with tempfile.TemporaryDirectory() as tmp:
@@ -98,7 +107,8 @@ def main():
         git("fetch", "--depth=1", URL, REVISION)
         git("checkout", REVISION, "--", "pr2_description")
         package = Path(tmp) / "pr2_description"
-        source = adapt(package, args.lidar, args.rgbd, args.depth_scan_height)
+        source = adapt(package, args.lidar, args.rgbd, args.depth_scan_height,
+                       args.lidar_targets, args.rgbd_targets)
         model = prepare(source, args.output, "pr2", "PR2", "omni", joint=posture())
         dest = model.parent.parent
         shutil.copyfile(package / "package.xml", dest / "upstream-package.xml")

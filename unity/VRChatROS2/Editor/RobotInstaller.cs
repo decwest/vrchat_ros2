@@ -9,6 +9,40 @@ namespace Decwest.VRChatROS2
 {
     public static class RobotInstaller
     {
+        // World is a logical flag. Raycasts and cameras use different world layers.
+        internal const int World = 1, Others = 1 << 9, Self = 1 << 10;
+
+        private static int Targets(string value, bool enabled)
+        {
+            if (value == null) return World;
+            if (!enabled) throw new FormatException("Visibility rule without a sensor.");
+            int mask = 0;
+            foreach (var name in value.Split(','))
+            {
+                int bit = name == "world" ? World : name == "others" ? Others : name == "self" ? Self : 0;
+                if (bit == 0 || (mask & bit) != 0) throw new FormatException("Invalid sensor targets: " + value);
+                mask |= bit;
+            }
+            return mask;
+        }
+
+        private static void SetTargets(VRCRaycast ray, int targets)
+        {
+            ray.Version = VRCRaycast.RaycastComponentVersion.Version_1_1;
+            if (targets == World) ray.RaycastCollisionMode = VRCRaycast.CollisionMode.HitWorlds;
+            else if (targets == (Others | Self)) ray.RaycastCollisionMode = VRCRaycast.CollisionMode.HitPlayers;
+            else if (targets == (World | Others | Self))
+                ray.RaycastCollisionMode = VRCRaycast.CollisionMode.HitWorldsAndPlayers;
+            else
+            {
+                // Default, Environment and user layers 22..30. Player and PlayerLocal are independent.
+                const int worldLayers = 1 | (1 << 11) | 0x7fc00000;
+                ray.RaycastCollisionMode = VRCRaycast.CollisionMode.HitCustomLayers;
+                ray.CustomCollisionLayers = (targets & (Self | Others)) |
+                    ((targets & World) != 0 ? worldLayers : 0);
+            }
+        }
+
         [MenuItem("Tools/VRChat ROS 2/Create test avatar from URDF")]
         private static void Install() => Install(false);
 
@@ -103,6 +137,7 @@ namespace Decwest.VRChatROS2
                 string label = "Castella";
                 bool lateral = true;
                 Urdf.CameraSpec spec;
+                int lidarTargets = World, rgbdTargets = World;
                 if (castella || syncOnly)
                 {
                     var robot = Urdf.Read(file);
@@ -119,6 +154,8 @@ namespace Decwest.VRChatROS2
                         {
                             measurePose = spout = (string)profile.Attribute("pose") == "spout";
                             camera = profile.Attribute("camera") != null;
+                            lidarTargets = Targets((string)profile.Attribute("lidar_targets"), profile.Attribute("laser") != null);
+                            rgbdTargets = Targets((string)profile.Attribute("rgbd_targets"), camera);
                             if (camera && !spout) throw new FormatException("RGB-D requires Spout.");
                             if (profile.Attribute("laser") != null)
                             {
@@ -131,6 +168,7 @@ namespace Decwest.VRChatROS2
                     else if (syncOnly && !links.ContainsKey("vrchat_camera_optical_frame"))
                         throw new FormatException("Use tools/prepare_robot.py or tools/prepare_castella.py.");
                     spec = castella || camera ? Urdf.ReadCamera(robot, links, true, false) : null;
+                    if (spec != null) spec.Targets = rgbdTargets;
                     laser = rayCount == 0 ? null : links[castella ? "laser_link" : (string)profile.Attribute("laser")];
                     body = links["base_footprint"];
                     MeshPreview.AddVisuals(file, folder, robot, links);
@@ -154,7 +192,7 @@ namespace Decwest.VRChatROS2
                     ray.RaycastDirection = Quaternion.AngleAxis(90 - 10 * i, Vector3.up) * Vector3.forward;
                     ray.Distance = 5f;
                     ray.ApplyTransformScale = false;
-                    ray.RaycastCollisionMode = VRCRaycast.CollisionMode.HitWorlds;
+                    SetTargets(ray, lidarTargets);
                     ray.ResultTransform = Urdf.Child(beam, "Result");
                     ray.BehaviorOnMiss = VRCRaycast.MissBehavior.SnapToEnd;
                     ray.Parameter = prefix;

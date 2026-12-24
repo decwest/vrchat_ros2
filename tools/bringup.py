@@ -79,9 +79,11 @@ def run(args):
     if args.dry_run:
         if profile.laser:
             print(f"{profile.scan}: {profile.scan_min}..{profile.scan_max} m, TTL {profile.scan_ttl} s")
+            print(f"LiDAR targets (avatar build): {profile.lidar_targets}")
         if profile.camera:
             height = args.depth_scan_height or profile.depth_scan_height or "center"
             print(f"{profile.camera}/depth/scan: {height}")
+            print(f"RGB-D targets (avatar build): {profile.rgbd_targets}")
         for cmd in (reader, create):
             if cmd:
                 print(subprocess.list2cmdline(cmd))

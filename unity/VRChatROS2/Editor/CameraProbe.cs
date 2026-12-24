@@ -50,9 +50,11 @@ namespace Decwest.VRChatROS2
             camera.allowHDR = camera.allowMSAA = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.black;
-            // World geometry and user layers. Exclude players, mirrors, UI and the probes themselves.
-            camera.cullingMask = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 4) | (1 << 8) |
+            // Preserve the legacy world mask for both color and depth.
+            const int worldLayers = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 4) | (1 << 8) |
                 (1 << 11) | (1 << 13) | (1 << 14) | (1 << 17) | unchecked((int)0xffc00000);
+            camera.cullingMask = (spec.Targets & (RobotInstaller.Self | RobotInstaller.Others)) |
+                ((spec.Targets & RobotInstaller.World) != 0 ? worldLayers : 0);
             return rt;
         }
     }

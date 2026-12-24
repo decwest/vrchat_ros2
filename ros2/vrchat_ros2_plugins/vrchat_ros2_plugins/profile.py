@@ -9,6 +9,7 @@ from .scan import MAX_RANGE, MIN_RANGE, validate_scan
 
 DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni"}
 OPTICAL = "vrchat_camera_optical_frame"
+TARGETS = ("world", "self", "others")
 CAMERA_TOPICS = ("color/image_raw", "depth/image_raw", "color/camera_info",
                  "depth/camera_info", "points", "front_points", "depth/scan")
 
@@ -26,6 +27,17 @@ class Profile:
     scan_max: float = MAX_RANGE
     scan_ttl: float = 0.25
     depth_scan_height: str = ""
+    lidar_targets: str = "world"
+    rgbd_targets: str = "world"
+
+
+def _targets(p, key, enabled):
+    value = p.get(key, "world")
+    names = value.split(",")
+    if ((key in p.attrib and not enabled) or len(set(names)) != len(names)
+            or not set(names).issubset(TARGETS)):
+        raise ValueError(f"Invalid {key} or missing sensor: {value!r}")
+    return value
 
 
 def read_profile(robot):
@@ -66,7 +78,28 @@ def read_profile(robot):
     height = p.get("depth_scan_height", "")
     scan_height(height, camera)
     return Profile(p.get("drive"), command, odom, laser, scan, pose, camera,
-                   minimum, maximum, ttl, height)
+                   minimum, maximum, ttl, height, _targets(p, "lidar_targets", laser),
+                   _targets(p, "rgbd_targets", camera))
+
+
+def _visibility(config, p, lidar, rgbd):
+    enabled = {key for key, name in (("lidar", lidar), ("rgbd", rgbd)) if name}
+    rules = {}
+    for rule in config.findall("visibility"):
+        scope = rule.get("sensor")
+        attrs = set(rule.attrib) - {"sensor"}
+        if (not enabled or (scope is not None and scope not in enabled) or scope in rules
+                or not attrs or not attrs.issubset(TARGETS) or len(rule) or (rule.text or "").strip()):
+            raise ValueError("Invalid or duplicate visibility rule, or missing sensor")
+        flags = {k: rule.get(k, "true" if k == "world" else "false").lower() for k in TARGETS}
+        if not set(flags.values()).issubset({"true", "false", "1", "0"}):
+            raise ValueError("Expected boolean visibility flags")
+        rules[scope] = ",".join(k for k in TARGETS if flags[k] in ("true", "1"))
+        if not rules[scope]:
+            raise ValueError("Select at least one visibility target")
+    for key in ("lidar", "rgbd"):
+        if key in enabled and (key in rules or None in rules):
+            p.set(key + "_targets", rules.get(key, rules.get(None)))
 
 
 def _selection(robot, p, lidar, rgbd):
@@ -76,7 +109,8 @@ def _selection(robot, p, lidar, rgbd):
         return lidar, rgbd
     config = configs[0]
     if (len(configs) != 1 or set(config.attrib) - {"lidar", "rgbd", "scan_ttl"}
-            or len(config) > 1 or (len(config) and config[0].tag != "depth_scan")
+            or len(config.findall("depth_scan")) > 1
+            or any(child.tag not in ("depth_scan", "visibility") for child in config)
             or any(not value.strip() for value in config.attrib.values())):
         raise ValueError("Invalid or duplicate vrchat_sensors")
     for key, selected in (("lidar", lidar), ("rgbd", rgbd)):
@@ -84,12 +118,14 @@ def _selection(robot, p, lidar, rgbd):
             raise ValueError(f"--{key} conflicts with vrchat_sensors")
     if "scan_ttl" in config.attrib:
         p.set("scan_ttl", config.get("scan_ttl"))
-    if len(config):
-        band = config[0]
+    band = config.find("depth_scan")
+    if band is not None:
         if len(band) or set(band.attrib) != {"min_height", "max_height"}:
             raise ValueError("depth_scan requires min_height and max_height")
         p.set("depth_scan_height", f"{band.get('min_height')},{band.get('max_height')}")
-    return lidar or config.get("lidar"), rgbd or config.get("rgbd")
+    lidar, rgbd = lidar or config.get("lidar"), rgbd or config.get("rgbd")
+    _visibility(config, p, lidar, rgbd)
+    return lidar, rgbd
 
 
 def _range(sensor):

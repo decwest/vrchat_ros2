@@ -34,6 +34,50 @@ def castella():
 
 
 class Profiles(unittest.TestCase):
+    def test_target_combinations(self):
+        for bits in range(1, 8):
+            robot = castella()
+            config = ET.SubElement(robot, "vrchat_sensors", lidar="left", rgbd="front")
+            names = ("world", "self", "others")
+            flags = {name: str(bool(bits & (1 << i))) for i, name in enumerate(names)}
+            ET.SubElement(config, "visibility", **flags)
+            configure(robot, "Demo")
+            p = read_profile(ET.fromstring(ET.tostring(robot)))
+            expected = ",".join(k for k in names if flags[k] == "True")
+            self.assertEqual((p.lidar_targets, p.rgbd_targets), (expected, expected))
+
+    def test_sensor_override_replaces_common_rule(self):
+        robot = castella()
+        robot.append(ET.fromstring("""<vrchat_sensors rgbd="front">
+            <visibility sensor="lidar" world="0" self="1"/>
+            <depth_scan min_height="0" max_height="1"/>
+            <visibility others="true"/>
+        </vrchat_sensors>"""))
+        configure(robot, "Demo", lidar="right")
+        p = read_profile(robot)
+        self.assertEqual((p.lidar_targets, p.rgbd_targets, p.depth_scan_height),
+                         ("self", "world,others", "0,1"))
+
+    def test_reject_invalid_targets(self):
+        for attrs in ({}, {"world": "false"}, {"self": "yes"}, {"other": "true"},
+                      {"sensor": "rgbd", "self": "1"}, {"sensor": "all", "others": "1"}):
+            robot = castella()
+            ET.SubElement(ET.SubElement(robot, "vrchat_sensors", lidar="left"), "visibility", **attrs)
+            with self.subTest(attrs=attrs), self.assertRaises(ValueError):
+                configure(robot, "Demo")
+        robot = castella()
+        robot.append(ET.fromstring("""<vrchat_sensors lidar="left">
+            <visibility self="true"/><visibility others="true"/></vrchat_sensors>"""))
+        with self.assertRaises(ValueError):
+            configure(robot, "Demo")
+        for key, value in (("lidar_targets", "world,world"), ("lidar_targets", "other"),
+                           ("lidar_targets", ""), ("rgbd_targets", "self")):
+            robot = castella()
+            configure(robot, "Demo", lidar="left")
+            robot.find("vrchat").set(key, value)
+            with self.assertRaises(ValueError):
+                read_profile(robot)
+
     def test_sensor_defaults(self):
         robot = castella()
         robot.append(ET.fromstring("""<vrchat_sensors lidar="left" rgbd="front" scan_ttl="0.5">
@@ -86,6 +130,7 @@ class Profiles(unittest.TestCase):
         self.assertEqual((profile.laser, profile.scan), ("base_footprint", "/right/scan"))
         self.assertTrue(profile.pose)
         self.assertEqual(profile.camera, "/front")
+        self.assertEqual((profile.lidar_targets, profile.rgbd_targets), ("world", "world"))
         self.assertEqual(camera_from_urdf(ET.tostring(robot)),
                          ("base_footprint", 160, 120, 1.518, .4, 8.))
         self.assertEqual(len(robot.findall("gazebo/sensor")), 1)
@@ -162,7 +207,8 @@ class Profiles(unittest.TestCase):
             self.assertAlmostEqual(float(robot.findtext(
                 "gazebo/sensor/lidar/scan/horizontal/min_angle")), -1.57079633)
             self.assertIsNone(robot.find("vrchat_sensors"))
-            selected = ET.fromstring(xacro.process_file(str(dest), mappings={"vrchat_lidar": "true"}).toxml())
+            selected = ET.fromstring(xacro.process_file(str(dest), mappings={
+                "vrchat_lidar": "true", "observe_others": "true"}).toxml())
             self.assertEqual(ET.tostring(selected.find("gazebo/sensor")), ET.tostring(robot.find("gazebo/sensor")))
             robot = selected
             configure(robot, "Burger")
@@ -170,3 +216,4 @@ class Profiles(unittest.TestCase):
             self.assertEqual(profile.drive, "differential")
             self.assertEqual((profile.command, profile.odom), ("/cmd_vel", "/odom"))
             self.assertEqual(profile.laser, "base_scan")
+            self.assertEqual(profile.lidar_targets, "world,others")

@@ -79,6 +79,7 @@ namespace Decwest.VRChatROS2
         internal sealed class CameraSpec
         {
             public Transform Mount;
+            public int Targets = RobotInstaller.World;
             public bool Large;
             public float VerticalFov = 60, Near = .05f, Far = 8;
         }

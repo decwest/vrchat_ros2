@@ -2,8 +2,12 @@
 <!-- Include inside the robot element of castella.urdf.xacro. -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
   <xacro:arg name="vrchat" default="false"/>
+  <xacro:arg name="observe_world" default="true"/>
+  <xacro:arg name="observe_self" default="false"/>
+  <xacro:arg name="observe_others" default="false"/>
   <xacro:if value="$(arg vrchat)">
     <vrchat_sensors lidar="lrf_1" rgbd="camera_2" scan_ttl="0.25">
+      <visibility world="$(arg observe_world)" self="$(arg observe_self)" others="$(arg observe_others)"/>
       <depth_scan min_height="0.20" max_height="0.40"/>
     </vrchat_sensors>
   </xacro:if>

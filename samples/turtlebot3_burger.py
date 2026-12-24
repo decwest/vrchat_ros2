@@ -27,7 +27,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--lidar", action="store_true", help="Install 19 local VRCRaycast beams")
+    parser.add_argument("--lidar-targets", nargs="+", choices=("world", "self", "others"),
+                        help="Avatar build targets for --lidar (default: world)")
     args = parser.parse_args()
+    if args.lidar_targets and not args.lidar:
+        parser.error("--lidar-targets requires --lidar")
+    mappings = ["vrchat_lidar:=true"] if args.lidar else []
+    if args.lidar_targets:
+        mappings.extend(f"observe_{k}:={str(k in args.lidar_targets).lower()}"
+                        for k in ("world", "self", "others"))
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "turtlebot3_description"
         for path, expected in FILES.items():
@@ -42,7 +50,7 @@ def main():
         shared = Path(__file__).with_name("burger.urdf.xacro")
         model = prepare(shutil.copyfile(shared, source / "urdf" / shared.name),
                         args.output, "turtlebot3_burger", "Burger",
-                        expand=True, xacro_arg=["vrchat_lidar:=true"] if args.lidar else [])
+                        expand=True, xacro_arg=mappings)
         package = model.parent.parent
         (package / "LICENSE").write_bytes((source / "LICENSE").read_bytes())
         (package / "SOURCE.txt").write_text(
