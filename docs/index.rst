@@ -22,6 +22,7 @@ To adapt your own robot, start with the :doc:`plugin catalog <guide/catalog>`.
    :maxdepth: 1
 
    guide/quickstart
+   guide/diagnostics
    guide/robots
    guide/session
 

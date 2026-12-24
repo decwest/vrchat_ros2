@@ -8,6 +8,21 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 *Screenshot from [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).* This project is independent of VRChat Inc. and the world creators.
 
+## Set up with an AI agent
+
+Paste this into a coding agent that can run commands on your Windows PC. The [setup skill](.agents/skills/vrchat-ros2-setup/SKILL.md) is included in the repository. No separate skill installation is required to read it.
+
+```text
+Help me drive TurtleBot3 Burger in PC VRChat using https://github.com/decwest/vrchat_ros2.
+Clone the repository and read AGENTS.md and .agents/skills/vrchat-ros2-setup/SKILL.md.
+Check my setup with tools/doctor.py and install the Python dependencies in a new venv.
+Use a fresh Unity project and the SDK sample avatar. Build and test locally without uploading.
+Preserve existing projects. Guide me through sign-in and the first standalone drive.
+Tell me what you verified and what still needs my input.
+```
+
+Prefer to do it yourself? Follow the steps below. Use [setup diagnostics](docs/guide/diagnostics.md) to check your environment.
+
 ## Start here
 
 1. [Drive TurtleBot3 Burger](docs/guide/quickstart.md) in a local SDK test avatar. No avatar upload or external controller is required for the first drive.
