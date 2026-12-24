@@ -71,7 +71,7 @@ VRChatで壁に向けて固定し、Lyricalの一括起動で20〜40 cmを指定
 | PR2 Sensors（標準） | HitWorlds | PlayerとPlayerLocalを除外 |
 | PR2 HRI（比較専用） | バージョン1.1、HitWorldsAndPlayers、19方向 | 両方にPlayerとPlayerLocalを追加 |
 
-比較版はUnityの試験用コピーにのみ変更を加えました。標準の変換ツールの設定は変えていません。[VRChatのRaycast仕様](https://creators.vrchat.com/avatars/avatar-components/raycast/)では、別参加者のコライダーには装着者とは異なる処理が使われます。今回の結果は他の参加者への検出性能を保証しません。
+比較版はUnityの試験用コピーで作成しました。現在は[観測対象の設定](plugins.md#lidarとrgb-dの観測対象)で同じ構成を生成できます。[VRChatのRaycast仕様](https://creators.vrchat.com/avatars/avatar-components/raycast/)では、別参加者のコライダーには装着者とは異なる処理が使われます。今回の結果は他の参加者への検出性能を保証しません。
 
 標準版では約102秒間に深度3,028件、台座スキャン101件を受信しました。正面5方向には有限のLiDAR値が現れず、深度の正面27方向でも各秒の集計に明確な接近は現れませんでした。着替えと再固定で機体位置が約0.42 mずれたため、各試行内で背景と比較します。
 

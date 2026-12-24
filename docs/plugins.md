@@ -47,6 +47,38 @@ Gazeboの `<gazebo reference="..."><sensor name="...">` に取付先、トピッ
 - `scan_ttl` は各レイの値を保持する秒数です。既定は0.25秒で、LiDARが必要です。Gazeboの `update_rate` とは独立です。
 - `depth_scan` はRGB-Dが必要です。高さは `base_footprint` 基準のメートル値で、省略時は中央2行を使います。[起動時の上書きとTF](sensors.md#床からの高さでdepth-scanを絞る)も参照してください。
 
+### LiDARとRGB-Dの観測対象
+
+Hybrid版で装着者を除外し、ワールドと他のプレイヤーを観測する例です。`visibility` はVRChat用の追加設定で、Gazeboのセンサー宣言はそのまま使います。
+
+```xml
+<vrchat_sensors lidar="lrf_1" rgbd="camera_2">
+  <visibility world="true" self="false" others="true"/>
+  <depth_scan min_height="0.20" max_height="0.40"/>
+</vrchat_sensors>
+```
+
+| 属性 | 既定値 | 対象 |
+|---|---|---|
+| `world` | `true` | ワールド。LiDARはコライダー、RGB-Dは描画対象の面 |
+| `self` | `false` | ローカルプレイヤー（PlayerLocal）。機体自身が映り込む可能性もあります |
+| `others` | `false` | 他のプレイヤー（Player） |
+
+センサー別に指定する場合は `sensor="lidar"` または `sensor="rgbd"` を付けます。次の例ではLiDARはワールドのみ、RGB-Dは他のプレイヤーのみです。後者には床や壁が映らず、壁による遮蔽も反映されない場合があります。通常の環境観測では `world="true"` を維持してください。
+
+```xml
+<vrchat_sensors lidar="lrf_1" rgbd="camera_2">
+  <visibility sensor="lidar" world="true"/>
+  <visibility sensor="rgbd" world="false" others="true"/>
+</vrchat_sensors>
+```
+
+- 共通指定と個別指定がある場合は、記述順に関係なく個別指定がそのセンサーの設定全体を置き換えます。省略した属性は表の既定値に戻ります。指定なしの旧モデルもワールドのみです。
+- 真偽値は `true` / `false`（大文字小文字を区別しない）または `1` / `0` です。全対象オフ、対象属性なし、同じスコープの重複、未選択のセンサーへの指定は変換時に拒否します。
+- **変更時は再変換し、更新したUnityパッケージでHybridアバターを再生成してBuild & Testしてください。** `bringup.py --dry-run` は変換済みURDFに記録された設定を表示します。装着中のアバターの設定を読み取る機能はありません。
+- [VRCRaycast](https://creators.vrchat.com/avatars/avatar-components/raycast/) はバージョン1.1を使います。自他を分ける場合はカスタムレイヤーを使い、ワールドを含めるときはDefault、Environment、22〜30も対象です。RGBと深度には同一の[レイヤー](https://creators.vrchat.com/worlds/layers/)設定を適用します。個人識別や人物ラベルの付与は行いません。
+- [PR2の単独試験](sensors.md#pr2での装着者の観測)では3対象をすべて有効にしました。別参加者の観測は未検証です。アバターを観測する実験では、参加者と観測・記録範囲を事前に共有してください。
+
 ### Xacroで切り替える
 
 [カステラちゃん用の設定](../samples/castella_sensors.xacro)を `castella.urdf.xacro` と同じ場所に置き、後者の `</robot>` の直前に次の行を追加します。通常の展開では追加設定が出力されず、`vrchat:=true` のときだけ有効です。
@@ -68,6 +100,16 @@ python tools/bringup.py ../shared/pr2_description/urdf/pr2.urdf --dry-run
 ```
 
 変換後は `<vrchat>` に設定をまとめます。旧形式の変換済みURDFも従来の既定値で起動できます。新しい測距範囲を取り込むには元のURDF/Xacroから再変換し、ROS 2イメージも更新してください。センサーの選択や取付位置が同じで、測距範囲、保持時間、投影する高さだけを変える場合はアバターの再ビルドは不要です。
+
+カステラちゃんでは上の変換コマンドに `--xacro-arg observe_others:=true` を追加すると、両センサーでワールドと他のプレイヤーを選べます。`observe_world`、`observe_self` も指定できます。BurgerとPR2のサンプルでは各センサーの対象を空白区切りで列挙します。
+
+```powershell
+python samples/turtlebot3_burger.py ../burger-demo --lidar --lidar-targets world others
+python samples/pr2.py ../pr2-demo --lidar --rgbd --lidar-targets world others --rgbd-targets world others
+python samples/pr2.py ../pr2-hri --lidar --rgbd --lidar-targets world self others --rgbd-targets world self others
+```
+
+Unityでの回帰試験には、使い捨てプロジェクトの `Assets/Editor` に [VisibilityCheck.cs](../tests/unity/VisibilityCheck.cs) をコピーし、バッチモードで `-executeMethod VisibilityCheck.Run` を実行します。`-avatarPrefab` に未加工のアバタープレハブ、`-worldModel` に既定の両センサー付きPR2、`-hriModel` に上記の全対象版、`-splitModel` に `--lidar --rgbd --lidar-targets world others --rgbd-targets self` で生成したPR2の各URDFを指定します。シーンを保存・再読込し、19本のレイと2台のカメラを確認します。
 
 ## 引き継ぐ設定と制約
 
