@@ -4,6 +4,14 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 **Development preview** · Windows PC VRChat · [ROS 2 integration tests](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml) · [MIT](LICENSE)
 
+[![Watch a ROS 2 robot drive in TSUKUYOMI](docs/_static/tsukuyomi.jpg)](docs/_static/vrchat_ros2-demo.mp4)
+
+**[Watch the demo](docs/_static/vrchat_ros2-demo.mp4)** · 39.5 seconds · Silent MP4 · 15.4 MB
+
+Filmed in [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b) (opening and closing scenes).
+
+At 0:10, compare PR2's motion in VRChat with the live point cloud in RViz2. At 0:31, see how to [reuse your Gazebo model](docs/guide/robots.md#your-own-robot) with supported drive and sensor settings.
+
 ## Start here
 
 1. [Drive TurtleBot3 Burger](docs/guide/quickstart.md) in a local SDK test avatar. No avatar upload or external controller is required for the first drive.
@@ -39,4 +47,4 @@ The robot moves within ±5 m on each planar axis from its anchor. It has no phys
 
 ## License
 
-The original code and documentation use the [MIT License](LICENSE). Obtain robot models, avatars, Unity and the VRChat SDK separately under their respective terms. The optional [RViz2 control panel](https://github.com/decwest/q_simulation_interfaces) is a separate Apache-2.0 project.
+The original code and documentation text use the [MIT License](LICENSE). The demo video and thumbnail show third-party content. The code license does not grant rights to those assets. Obtain robot models, avatars, Unity and the VRChat SDK separately under their respective terms. The optional [RViz2 control panel](https://github.com/decwest/q_simulation_interfaces) is a separate Apache-2.0 project.
