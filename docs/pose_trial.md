@@ -1,6 +1,6 @@
 # diffbotの位置・姿勢を測る
 
-目的は、自分のVRChatクライアントに描画された `base_link` の位置と向きを検証することです。通常の [ROS 2走行](../README.md#2-docker-desktopでros-2から走らせる)はそのまま使えます。計測には専用のテストアバターとWindows上のPythonを使います。Gazebo、SteamVR、専用ワールド、アバターのアップロードは不要です。
+目的は、自分のVRChatクライアントに描画された `base_link` の位置と向きを検証することです。通常の [ROS 2走行](diffbot_trials.md#2-docker-desktopでros-2から走らせる)はそのまま使えます。計測には専用のテストアバターとWindows上のPythonを使います。Gazebo、SteamVR、専用ワールド、アバターのアップロードは不要です。
 
 | 観測経路 | 何を読むか | 何が分かるか |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## 準備
 
-1. [アバター作成手順](../README.md#1-windowsでテスト用アバターを作る)の手順2で、元のアバターから **Tools → VRChat ROS 2 → Create pose test avatar from URDF** を実行します。SDK 3.10.6以降では[送信点の相対位置](https://creators.vrchat.com/releases/release-3-10-6/)を使うContactを追加します。3.10.3はシェーダーだけの構成です。
+1. [アバター作成手順](diffbot_trials.md#1-windowsでテスト用アバターを作る)の手順2で、元のアバターから **Tools → VRChat ROS 2 → Create pose test avatar from URDF** を実行します。SDK 3.10.6以降では[送信点の相対位置](https://creators.vrchat.com/releases/release-3-10-6/)を使うContactを追加します。3.10.3はシェーダーだけの構成です。
 2. **Build & Test** で作った `(ROS 2 Pose)` をWindows版VRChatの **アバター → その他 → SDK Test Avatars** から適用し、OSCを有効にします。デスクトップモードで等倍のアバターを使い、平坦で進路が空いた場所に立ちます。試験中はワールド、アバター、スケールを変更しません。
 3. VRChatのウィンドウの左上が隠れないようにします。[計測ツール](../tools/pose_trial.py)はクライアント領域の左端と上端から各8 pxの位置にある128 × 32 pxだけを読み、画像は保存しません。画面の拡大縮小、ワールドのポストエフェクト、描画省略などで読めない場合があります。
 4. WindowsのPowerShellでリポジトリ直下から次を実行します。仮想環境を使う場合は先に有効化してください。
@@ -50,7 +50,7 @@ python tools/pose_report.py corrected.csv
 
 ## ROS 2から走行し、描画結果を独立に記録する
 
-1. [Dockerの起動手順](../README.md#2-docker-desktopでros-2から走らせる)で新しい `vrchat-diffbot` を起動します。原点に停止した状態で、画面左上の白黒マーカーを確認します。ブリッジがOSCの両ポートを使います。
+1. [Dockerの起動手順](diffbot_trials.md#2-docker-desktopでros-2から走らせる)で新しい `vrchat-diffbot` を起動します。原点に停止した状態で、画面左上の白黒マーカーを確認します。ブリッジがOSCの両ポートを使います。
 2. Windows側で次の読み取りを開始します。`--observe` はOSCに触れず、最初に読めた姿勢を基準にします。
 
 ```powershell

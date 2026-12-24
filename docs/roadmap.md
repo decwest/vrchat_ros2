@@ -4,7 +4,7 @@
 
 ## 現在地
 
-**Phase 0の走行を確認しました。** [2026-12-12の走行試験](../README.md#走行記録)はWSL 2・Docker上のROS 2 Lyrical、Windows版VRChat、Unity 2022.3.22f1、Avatars SDK 3.10.3を使いました。ローカルのテストアバターで前進と左旋回を目視し、往復時の距離変化を含む638件のスキャンを受信しました。19方向すべてで有限値を得たのは試験全体を通しての結果です。
+**Phase 0の走行を確認しました。** [2026-12-12の走行試験](diffbot_trials.md#走行記録)はWSL 2・Docker上のROS 2 Lyrical、Windows版VRChat、Unity 2022.3.22f1、Avatars SDK 3.10.3を使いました。ローカルのテストアバターで前進と左旋回を目視し、往復時の距離変化を含む638件のスキャンを受信しました。19方向すべてで有限値を得たのは試験全体を通しての結果です。
 
 **Phase 1で観測した姿勢をROS 2へ配信しました。** 2026-12-13にUnity 2022.3.22f1の作業用コピーと[SDK 3.10.7](https://creators.vrchat.com/releases/release-3-10-7/)で[2方式を比較](pose_results.md)し、[PosePublisher](pose_publisher.md)にはシェーダーを採用しました。Contactは相対移動の照合に使います。
 

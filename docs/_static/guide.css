@@ -1,0 +1,11 @@
+.wy-nav-content {max-width: 1020px}
+.wy-nav-side, .wy-menu-vertical {background: #162f3c}
+.wy-menu-vertical p.caption {color: #7cd7d1}
+.rst-content p, .rst-content li {line-height: 1.85}
+.rst-content h1, .rst-content h2, .rst-content h3 {color: #133e52}
+.rst-content a {color: #066b7a}
+.rst-content .wy-table-responsive table.docutils td {white-space: normal; vertical-align: top}
+.rst-content table.docutils td:first-child {min-width: 9em}
+.rst-content .lead {font-size: 1.12rem; border-left: 4px solid #178880; padding-left: 1rem}
+.rst-content .toctree-wrapper p.caption {margin-top: 1.5rem}
+@media (min-width: 900px) { .rst-content .toctree-wrapper > ul {columns: 2} }

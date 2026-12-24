@@ -6,7 +6,7 @@ Windowsのデスクトップ版VRChatで **Spout Streamをオン、Lens Visibili
 
 ## 試す手順
 
-1. [アバター作成手順](../README.md#1-windowsでテスト用アバターを作る)の手順2で **Tools → VRChat ROS 2 → Create Spout test avatar from URDF** を選びます。元のアバターから作り、Build & Testで生成した `(ROS 2 Spout)` に着替えます。OSCを有効にします。
+1. [アバター作成手順](diffbot_trials.md#1-windowsでテスト用アバターを作る)の手順2で **Tools → VRChat ROS 2 → Create Spout test avatar from URDF** を選びます。元のアバターから作り、Build & Testで生成した `(ROS 2 Spout)` に着替えます。OSCを有効にします。
 2. [PosePublisherの手順2](pose_publisher.md#windows-と-wsl-2docker-で試す)まで実行し、機体を固定します。既存の画面読み取りプロセスは停止しておきます。
 3. VRChatの **カメラ → ストリームカメラ** で自分のアバターを描画対象に含め、**Spout Stream** をオンにします。プレビュー左上に姿勢マーカーと画像パネルが現れることを確認します。中央の青い輪が気になる場合は **Lens Visibility → Off** を選びます。[カメラの説明](https://wiki.vrchat.com/wiki/Camera)では小さい光だけが残ります。カメラとメニューを閉じます。
 4. Windows上のPythonで次を実行します。検証環境はPython 3.12 x64です。

@@ -47,7 +47,7 @@ docker run --rm vrchat-ros2 xacro ros2/vrchat_ros2_examples/urdf/diffbot.urdf.xa
 
 ### 2. Unityで生成
 
-[アバター作成手順](../README.md#1-windowsでテスト用アバターを作る)で **Create configured Spout avatar from URDF** を選び、上記の `configured.urdf` を指定します。Build & Testで `(ROS 2 Configured)` を装着し、OSCと[Spout](spout.md)を有効にします。従来のメニューは既存の取付位置と画角を使います。
+[アバター作成手順](diffbot_trials.md#1-windowsでテスト用アバターを作る)で **Create configured Spout avatar from URDF** を選び、上記の `configured.urdf` を指定します。Build & Testで `(ROS 2 Configured)` を装着し、OSCと[Spout](spout.md)を有効にします。従来のメニューは既存の取付位置と画角を使います。
 
 ### 3. ROS 2で起動
 

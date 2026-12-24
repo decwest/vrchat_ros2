@@ -35,7 +35,7 @@ Windows版VRChatのローカルテストで、diffbotに固定した **80 × 60 
 
 ## 再現手順
 
-1. [アバター作成手順](../README.md#1-windowsでテスト用アバターを作る)の手順2で、ロボットを付ける前のアバターから **Tools → VRChat ROS 2 → Create camera test avatar from URDF** を実行します。[diffbot.urdf](../samples/diffbot.urdf)を指定し、複製を **Build & Test** でビルドします。VRChatで `(ROS 2 Camera)` を装着し、OSCを有効にします。
+1. [アバター作成手順](diffbot_trials.md#1-windowsでテスト用アバターを作る)の手順2で、ロボットを付ける前のアバターから **Tools → VRChat ROS 2 → Create camera test avatar from URDF** を実行します。[diffbot.urdf](../samples/diffbot.urdf)を指定し、複製を **Build & Test** でビルドします。VRChatで `(ROS 2 Camera)` を装着し、OSCを有効にします。
 2. [PosePublisherの起動手順](pose_publisher.md#windows-と-wsl-2docker-で試す)の手順2まで実行します。原点が固定されると画面左上に姿勢マーカー、その下にRGB・深度のプレビューと白黒の符号が出ます。左上の幅488 px、高さ400 pxを空けます。
 3. WindowsのPowerShellで次を実行します。CSVは新規ファイルを指定します。時間制限を外す場合は `--seconds 60` を省略し、Ctrl+Cで終了します。
 
