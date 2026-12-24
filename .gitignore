@@ -9,3 +9,11 @@ __pycache__/
 **/[Oo]bj/
 **/[Uu]ser[Ss]ettings/
 **/[Ll]ogs/
+
+# Keep recorded footage outside the repository.
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.m4v

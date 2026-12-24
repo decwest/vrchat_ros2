@@ -5,16 +5,11 @@ vrchat_ros2
 
    Bring a ROS 2 robot into an existing VRChat world. Drive it from an avatar menu or a ROS 2 node, then inspect its view of the world in RViz2.
 
-.. raw:: html
+.. figure:: _static/tsukuyomi.jpg
+   :alt: A mobile robot at the red torii gate in TSUKUYOMI
+   :width: 100%
 
-   <video controls playsinline preload="metadata" width="1920" height="1080" style="width:100%;height:auto" poster="_static/tsukuyomi.jpg" aria-label="A robot in TSUKUYOMI followed by PR2 and its live RGB-D point cloud in RViz2">
-     <source src="_static/vrchat_ros2-demo.mp4" type="video/mp4">
-     <a href="_static/vrchat_ros2-demo.mp4">Download the silent demo</a>
-   </video>
-
-Opening scenes filmed in `【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】 <https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b>`_.
-
-At 0:10, watch PR2 move alongside its live RGB-D point cloud in RViz2.
+   Screenshot from `【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】 <https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b>`_. This image is outside the project's MIT license. See :doc:`guide/credits`.
 
 **Documentation** |release| · PC VRChat · ROS 2 Lyrical, Jazzy and Humble
 
@@ -45,6 +40,7 @@ To adapt your own robot, start with the :doc:`plugin catalog <guide/catalog>`.
 
    guide/experiments
    guide/troubleshooting
+   guide/credits
 
 What does the simulation cover?
 -------------------------------

@@ -4,13 +4,9 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 **Development preview** · Windows PC VRChat · [ROS 2 integration tests](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml) · [MIT](LICENSE)
 
-[![Watch a ROS 2 robot drive in TSUKUYOMI](docs/_static/tsukuyomi.jpg)](docs/_static/vrchat_ros2-demo.mp4)
+![A mobile robot at the red torii gate in TSUKUYOMI](docs/_static/tsukuyomi.jpg)
 
-**[Watch the demo](docs/_static/vrchat_ros2-demo.mp4)** · 31.5 seconds · Silent MP4 · 15.2 MB
-
-Opening scenes filmed in [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).
-
-At 0:10, compare PR2's motion in VRChat with the live point cloud in RViz2.
+*Screenshot from [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).* This independent project is not affiliated with or endorsed by VRChat Inc. or the creators of the world.
 
 ## Start here
 
@@ -47,4 +43,4 @@ The robot moves within ±5 m on each planar axis from its anchor. It has no phys
 
 ## License
 
-The original code and documentation text use the [MIT License](LICENSE). The demo video and thumbnail show third-party content. The code license does not grant rights to those assets. Obtain robot models, avatars, Unity and the VRChat SDK separately under their respective terms. The optional [RViz2 control panel](https://github.com/decwest/q_simulation_interfaces) is a separate Apache-2.0 project.
+The [MIT License](LICENSE) covers the original code and documentation text. The screenshot is excluded. See [Third-party content](docs/guide/credits.md) for the world credit, robot model sources and external dependencies.
