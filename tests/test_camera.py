@@ -55,8 +55,12 @@ class SpoutTests(unittest.TestCase):
         r.getSenderHeight.return_value = 9
         r.isUpdated.return_value = False
         self.assertEqual(reader.grab(2, 1), ("resizing", None))
+        r.getSenderFormat.return_value = 87  # BGRA8
         reader.buffer[384:392] = b"12345678"
         self.assertEqual(reader.grab(2, 1), ("ok", b"12345678"))
+        r.getSenderFormat.return_value = 28  # VRChat RGBA8
+        self.assertEqual(reader.grab(2, 1), ("ok", b"32147658"))
+        self.assertEqual(reader.buffer[384:392], b"12345678")
         r.receiveImage.return_value = False
         self.assertEqual(reader.grab(2, 1), ("unavailable", None))
         r.getSenderWidth.return_value = 9

@@ -34,4 +34,12 @@ class SpoutReader:
         if w < width + 8 or h < height + 8:
             return "too_small", None
         source = memoryview(self.buffer)
-        return "ok", b"".join(source[(y*w+8)*4:(y*w+8+width)*4] for y in range(8, 8+height))
+        crop = b"".join(source[(y*w+8)*4:(y*w+8+width)*4] for y in range(8, 8+height))
+        # VRChat's DXGI_FORMAT_R8G8B8A8_UNORM frames arrive in native RGBA
+        # order with SpoutGL 0.1.2 even when GL_BGRA_EXT is requested.
+        # Normalize only the crop to the desktop reader's BGRA contract.
+        if r.getSenderFormat() == 28:
+            bgra = bytearray(crop)
+            bgra[0::4], bgra[2::4] = crop[2::4], crop[0::4]
+            return "ok", bytes(bgra)
+        return "ok", crop
