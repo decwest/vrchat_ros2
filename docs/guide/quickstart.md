@@ -4,7 +4,9 @@
 
 ## Prepare the PC
 
-Use Windows, PC VRChat, Git, Python 3.12 and an avatar project managed by VRChat Creator Companion. The tested editor and Avatars SDK combination is Unity 2022.3.22f1 and SDK 3.10.7. Work in a copy of a project with an avatar you can modify. Leave one free slot in its root Expressions menu.
+Use Windows, PC VRChat, Git, Python 3.12 and an avatar project managed by VRChat Creator Companion. The tested editor and Avatars SDK combination is Unity 2022.3.22f1 and SDK 3.10.7. You can start from a new **Avatars** project in Creator Companion. The SDK includes a sample avatar. If you prefer your own avatar, work in a project copy and leave one free slot in its root Expressions menu.
+
+Check that `python --version` prints Python 3.12. If it opens the Microsoft Store or prints only `Python`, replace `python` in the environment creation command with `py -3.12` or the full path to your Python 3.12 executable.
 
 From PowerShell, clone the development branch and create an isolated Python environment.
 
@@ -24,9 +26,10 @@ The sample fetches pinned ROBOTIS files, checks their hashes and simplifies the 
 ## Build a local avatar
 
 1. In Unity, open **Window → Package Manager → + → Add package from disk** and select `unity/VRChatROS2/package.json` in this checkout.
-2. Select the original avatar in the scene. Choose **Tools → VRChat ROS 2 → Create Hybrid avatar from mesh URDF** and select the generated Burger URDF.
-3. Disable the original avatar, keep the generated copy active and save to a new scene. In the VRChat SDK panel, select the PC target and run **Build & Test**.
-4. In VRChat, enter a private instance and choose the local build under **Avatars → Other → SDK Test Avatars**.
+2. For the SDK sample, open **Avatar Dynamics Robot Avatar PC** under `Packages/com.vrchat.avatars/Samples/Dynamics/Robot Avatar` and select the root with the VRC Avatar Descriptor. If the sample is hidden, import **Robot Avatar** from the **Samples** tab of **VRChat SDK - Avatars** in Package Manager. Save a copy in **Assets** before editing. For your own avatar, select its root in the scene instead.
+3. Choose **Tools → VRChat ROS 2 → Create Hybrid avatar from mesh URDF** and select the generated Burger URDF.
+4. Disable the original avatar, keep the generated copy active and save to a new scene. In the VRChat SDK panel, select the PC target and run **Build & Test**.
+5. In VRChat, enter a private instance and choose the local build under **Avatars → Other → SDK Test Avatars**.
 
 ## Test the anchor and drive
 
