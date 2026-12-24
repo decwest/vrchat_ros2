@@ -17,7 +17,7 @@ Build the Hybrid avatar using this URDF. Enable OSC and Spout, then [start the s
 
 ## Castella
 
-Use a local checkout of [ytlab_castella](https://github.com/Takahashi-Lab-Keio/ytlab_castella) beside this repository. Select the planar laser and front camera by their Gazebo sensor names. Disable the multilayer Hesai sensor in this example.
+This example requires authorized access to the Castella model. Place your copy in `../ytlab_castella`. Select the planar laser and front camera by their Gazebo sensor names. Disable the multilayer Hesai sensor in this example.
 
 ```powershell
 & $py -m pip install SpoutGL==0.1.2

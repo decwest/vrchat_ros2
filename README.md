@@ -18,7 +18,7 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 |---|---|---|
 | TurtleBot3 Burger | Differential | [First drive](docs/guide/quickstart.md) |
 | PR2 | Omnidirectional, fixed arms | [Base laser and RGB-D](docs/guide/robots.md#pr2) |
-| Castella | Omnidirectional | [Shared Xacro](docs/guide/robots.md#castella) |
+| Castella | Omnidirectional | [Shared Xacro](docs/guide/robots.md#castella) (private model required) |
 | WHILL CR2 | Differential | [Local URDF](docs/guide/robots.md#whill-cr2) |
 
 ## Documentation

@@ -9,21 +9,21 @@
 
 ## カステラちゃんの外観
 
-検証対象は [ytlab_castella の main、df336bf](https://github.com/Takahashi-Lab-Keio/ytlab_castella/tree/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules) です。モデルのファイルは元のリポジトリから取得してください。
+検証対象は `ytlab_castella の main` です。利用権限のあるモデルを別途用意してください。
 
 1. 作業用のUnityプロジェクトに[パッケージ](../unity/VRChatROS2/package.json)を追加し、空のシーンを用意します。
-2. **Preview mesh URDF in scene** を実行し、[ytlab_castella_modules/urdf/urdf.urdf](https://github.com/Takahashi-Lab-Keio/ytlab_castella/blob/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules/urdf/urdf.urdf) を選択します。親パッケージのフォルダー名とメッシュ・画像の相対位置を保ちます。
+2. **Preview mesh URDF in scene** を実行し、`ytlab_castella_modules/urdf/urdf.urdf` を選択します。親パッケージのフォルダー名とメッシュ・画像の相対位置を保ちます。
 3. 生成されたルートを選択してSceneビューでFを押します。メッシュ、材質、テクスチャはプロジェクト内の `Assets/VRChatROS2_Preview_…` に保存されます。元ファイルを更新した場合は再生成します。
 
 [プレビュー処理](../unity/VRChatROS2/Editor/MeshPreview.cs)はリンクの親子関係と各visualのxyz・rpyを反映します。STLはscaleを適用し、ROSの前・左・上をUnityの前・左・上に変換して三角形の頂点順を反転します。ルートの `base_footprint` から `base_link` までの高さは0.243 mです。
 
-- 外装は `body_panels`、天板・スカート・LiDARカバーは共有材質 `top_board`、筐体フレームは `anodized_aluminum` です。顔は [face.dae](https://github.com/Takahashi-Lab-Keio/ytlab_castella/blob/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules/urdf/meshes/face.dae) のUVとURDF指定の `castella_neutral.png` を使います。
+- 外装は `body_panels`、天板・スカート・LiDARカバーは共有材質 `top_board`、筐体フレームは `anodized_aluminum` です。顔は `face.dae` のUVとURDF指定の `castella_neutral.png` を使います。
 - Unity 2022.3.22f1の[描画試験](../tests/unity/MeshPreviewCheck.cs)で13個のvisual、743,098三角形、外形約0.82 × 0.50 × 0.84 m（前後・左右・高さ）を確認しました。この原寸プレビューから[軽量版の作成とローカル走行](castella.md)に進みました。
 - 現在の対象は同一パッケージ内のバイナリSTL、単一の固定パネルを表すZ_UP・メートル単位のDAE、不透明RGBAとPNGです。全visualに名前付き材質が必要です。複数ノードのDAE、関節アニメーション、衝突形状の再現は対象外です。
 
 ## 同じカメラ設定でdiffbotを動かす
 
-[diffbot.urdf.xacro](../ros2/vrchat_ros2_examples/urdf/diffbot.urdf.xacro) の `camera_link` と `<gazebo reference="camera_link">` の `rgbd_camera` を使います。[カステラちゃんのXacro](https://github.com/Takahashi-Lab-Keio/ytlab_castella/blob/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules/urdf/castella.urdf.xacro) と同じ水平画角の指定方法です。ROS 2とUnityが同じ展開済みURDFを読みます。
+[diffbot.urdf.xacro](../ros2/vrchat_ros2_examples/urdf/diffbot.urdf.xacro) の `camera_link` と `<gazebo reference="camera_link">` の `rgbd_camera` を使います。`カステラちゃんのXacro` と同じ水平画角の指定方法です。ROS 2とUnityが同じ展開済みURDFを読みます。
 
 | Xacro引数 | 既定値 | 単位・制約 |
 | --- | --- | --- |

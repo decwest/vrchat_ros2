@@ -15,7 +15,7 @@ python -X utf8 tools/prepare_robot.py ../ytlab_castella/ytlab_castella_modules/u
 ```
 
 - Burgerは[共通Xacro](../samples/burger.urdf.xacro)でROBOTISのURDFをincludeします。Gazebo向けに展開するときは、このXacroを `turtlebot3_burger.urdf` の隣に置きます。距離計は両環境で比較するために前方19方向に設定した例です。
-- [カステラちゃんのXacro](https://github.com/Takahashi-Lab-Keio/ytlab_castella/blob/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules/urdf/castella.urdf.xacro)は編集不要です。`--xacro-arg` は繰り返し指定できます。Windowsで直接解決できる `$(find ...)` はトップレベルの自パッケージへのincludeです。他パッケージを参照する場合はROS環境で先に展開し、同じパッケージの `urdf/` に保存して `--xacro` を外します。メッシュは同一パッケージに置きます。
+- `カステラちゃんのXacro`は編集不要です。`--xacro-arg` は繰り返し指定できます。Windowsで直接解決できる `$(find ...)` はトップレベルの自パッケージへのincludeです。他パッケージを参照する場合はROS環境で先に展開し、同じパッケージの `urdf/` に保存して `--xacro` を外します。メッシュは同一パッケージに置きます。
 
 Unityで **Create Hybrid avatar from mesh URDF** を使い、ローカルのBuild & Testで確認します。VRChat本体と機体メニューのOSCを両方オンにします。以下はカステラちゃんの例です。Burgerでは `$model` を `../with-sensors/turtlebot3_description/urdf/turtlebot3_burger.urdf` に替えます。
 

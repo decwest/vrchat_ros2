@@ -4,7 +4,7 @@
 
 ## 軽量モデルを作る
 
-[ytlab_castella の検証版](https://github.com/Takahashi-Lab-Keio/ytlab_castella/tree/df336bfcad9a3811885f8004bfac4cd31054bae8/ytlab_castella_modules)を隣に用意し、vrchat_ros2のルートで実行します。Windows PowerShell、Python 3.12で検証しました。
+利用権限のある `ytlab_castella` を隣に用意し、vrchat_ros2のルートで実行します。Windows PowerShell、Python 3.12で検証しました。
 
 ```powershell
 python -m pip install numpy pymeshlab==2025.7.post1 SpoutGL==0.1.2

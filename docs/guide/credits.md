@@ -14,7 +14,7 @@ The repository contains conversion code and example configurations. Obtain the f
 |---|---|
 | TurtleBot3 Burger | The sample downloads [ROBOTIS files](https://github.com/ROBOTIS-GIT/turtlebot3/tree/0def6a8d61f169a5727846a6aa7d79ebf4406b0a) and keeps the upstream Apache-2.0 license and a modification note in the output. |
 | PR2 | The sample fetches [pr2_description](https://github.com/PR2/pr2_common/tree/9a8e4fbcf66523ca14faf651c23513ee1ac29ccb/pr2_description). The upstream package declares BSD. See the generated `upstream-package.xml` and `SOURCE.txt` for provenance. |
-| Castella | The robot in the screenshot comes from [ytlab_castella](https://github.com/Takahashi-Lab-Keio/ytlab_castella). The example uses your own local checkout. |
+| Castella | The example requires your own authorized copy of the private Castella model. Model files are not included. |
 | WHILL CR2 | Supply your own description package and check the terms of your copy. |
 
 ## Software and avatars
