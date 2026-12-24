@@ -107,7 +107,7 @@ class Pilot:
 
 def run(rx, tx, target):
     pilot = Pilot(time.monotonic())
-    print("Pilot ready | Castella > 固定・実演 > 固定 | Ctrl+C: release and exit", flush=True)
+    print("Pilot ready | Robot menu > 固定・実演 > 固定 | Ctrl+C: release and exit", flush=True)
     release_until = time.monotonic()+.35
     try:
         while True:

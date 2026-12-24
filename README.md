@@ -6,7 +6,7 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 ![A mobile robot at the red torii gate in TSUKUYOMI](docs/_static/tsukuyomi.jpg)
 
-*Screenshot from [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).* This independent project is not affiliated with or endorsed by VRChat Inc. or the creators of the world.
+*Screenshot from [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).* This project is independent of VRChat Inc. and the world creators.
 
 ## Start here
 
@@ -20,8 +20,6 @@ Have a Gazebo model? [Prepare your own URDF or Xacro](docs/guide/robots.md#your-
 |---|---|---|
 | TurtleBot3 Burger | Differential | [First drive](docs/guide/quickstart.md) |
 | PR2 | Omnidirectional, fixed arms | [Base laser and RGB-D](docs/guide/robots.md#pr2) |
-| Castella | Omnidirectional | [Shared Xacro](docs/guide/robots.md#castella) (private model required) |
-| WHILL CR2 | Differential | [Local URDF](docs/guide/robots.md#whill-cr2) |
 
 ## Documentation
 

@@ -21,7 +21,7 @@
 
 ## 実験者の準備
 
-1. Unityの作業用コピーに[パッケージ](../unity/VRChatROS2)を導入し、ロボットのないアバターを選びます。**Tools → VRChat ROS 2 → Create Castella sync avatar from URDF** で[生成済みの軽量URDF](castella.md)を選びます。元アバターを無効にして別シーンに保存します。
+1. Unityの作業用コピーに[パッケージ](../unity/VRChatROS2)を導入し、ロボットのないアバターを選びます。**Tools → VRChat ROS 2 → Create sync avatar from mesh URDF** で[生成済みの軽量URDF](castella.md)を選びます。元アバターを無効にして別シーンに保存します。
 2. PC向けのBuild & Testで外観と下記のmotionを確認します。[SyncCheck.cs](../tests/unity/SyncCheck.cs)はビルド前のIDが空の保存済みシーン用です。Assets/Editorにコピーし、Unityのバッチモードで `-executeMethod SyncCheck.Run -syncScene Assets/SyncReady.unity -quit` を指定します。SDKがビルド時にIDを付けることがあります。
 3. [公式のローカル試験とアップロードの違い](https://creators.vrchat.com/avatars/creating-your-first-avatar/)を確認します。SDK Test Avatarは本人用です。二人で試すには、本人が利用条件とアップロード先を確認したうえで新規の **Private** アバターとしてアップロードし、オンライン版を装着します。既存のアバターを上書きしないようにします。モデルやビルド成果物をGitに登録しません。
 4. 招待制インスタンスで、フレンドがアバターを表示できているか確認します。非表示や代替表示のときは、その参加者の表示設定、アバターの読み込み状況、負荷制限を確認します。全体の安全設定を変える必要はありません。

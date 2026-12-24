@@ -1,4 +1,4 @@
-"""Run the prepared Castella model without Gazebo or wheel joints."""
+"""Run a legacy omnidirectional profile with fixed sensor frames."""
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -18,11 +18,11 @@ def setup(context):
     xml = Path(arg("model_file")).read_text(encoding="utf-8")
     links = {link.get("name") for link in ET.fromstring(xml).findall("link")}
     if not {"base_footprint", "base_link", "laser_link", "vrchat_camera_optical_frame"} <= links:
-        raise ValueError("Use the output of prepare_castella.py")
+        raise ValueError("Expected base_footprint, base_link, laser_link and vrchat_camera_optical_frame")
     camera = camera_from_urdf(xml)
     front = arg("front_monitor") == "true"
     if front and camera.mount != "realsense_2_link":
-        raise ValueError("Front monitor requires the prepared Castella camera")
+        raise ValueError("Front monitor requires a camera mounted on realsense_2_link")
     model = {"robot_description": ParameterValue(xml, value_type=str)}
     bridge = "vrchat_ros2_bridge"
     nodes = [

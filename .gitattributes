@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Keep the historical trial notes in Git. Ship the English manual in source archives.
+/docs/*.md export-ignore

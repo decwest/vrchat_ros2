@@ -19,7 +19,7 @@ TurtleBot3 BurgerとWHILL CR2は[共通の導入手順](mesh_robots.md)を参照
 
 ## 実装と検証
 
-Unityの作業用コピーでルートメニューに1枠空きがあるロボット未搭載のアバターを選び、**Tools → VRChat ROS 2 → Create Castella Hybrid avatar from URDF** で[軽量URDF](castella.md)を指定します。元アバターを無効にし、別のシーンに保存してBuild & Testします。同期試験には[Sync版と同じ注意事項](sync.md)が適用されます。
+Unityの作業用コピーでルートメニューに1枠空きがあるロボット未搭載のアバターを選び、**Tools → VRChat ROS 2 → Create Hybrid avatar from mesh URDF** で[軽量URDF](castella.md)を指定します。元アバターを無効にし、別のシーンに保存してBuild & Testします。同期試験には[Sync版と同じ注意事項](sync.md)が適用されます。
 
 - StandaloneではFX AnimatorとAvatar Parameter Driverが着用者側で位置と角度を更新します。直進は1 cmずつ50回または200回、旋回は1.8°ずつ25回です。所要時間はフレームレートにも依存します。固定時の原点から各軸±5 mで停止します。旋回途中にSTOPした場合は直近の45°刻みの方向に沿って移動します。
 - 着用者のStandalone表示では直近6フレームの姿勢を重み `[1, 2, 3, 3, 2, 1] / 12` で合成します。等間隔の2・3・4フレームごとのステップを平滑化し、角度は回転として合成します。フィルターの遅れは2.5フレーム相当です。STOPの直後も最後の目標位置まで表示がわずかに動きます。OSCと観察者の表示にはこの処理を適用しません。

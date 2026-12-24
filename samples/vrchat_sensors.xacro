@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Include inside the robot element of castella.urdf.xacro. -->
+<!-- Set lidar and rgbd to your Gazebo sensor names. Include inside the robot element. -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
   <xacro:arg name="vrchat" default="false"/>
   <xacro:arg name="observe_world" default="true"/>

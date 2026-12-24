@@ -20,7 +20,7 @@ PC版VRChatのExpressionsから短い動作を指示します。QuestをPCに接
 
 ## ビルドと通信
 
-Unityの作業用コピーで、ルートメニューに空きが1枠あるロボット未搭載のアバターを選択します。**Tools → VRChat ROS 2 → Create Castella Pilot avatar from URDF** で[軽量URDF](castella.md)を指定し、元アバターを無効にして別シーンに保存します。Build & Testで本人が操作できることを確認し、他の人と試す際はアップロード権限を確認して新規Privateとして登録します。
+Unityの作業用コピーで、ルートメニューに空きが1枠あるロボット未搭載のアバターを選択します。**Tools → VRChat ROS 2 → Create Pilot avatar from mesh URDF** で[軽量URDF](castella.md)を指定し、元アバターを無効にして別シーンに保存します。Build & Testで本人が操作できることを確認し、他の人と試す際はアップロード権限を確認して新規Privateとして登録します。
 
 [メニュー](../unity/VRChatROS2/Editor/PilotMenu.cs)の11個のボタン入力はローカル専用です。[ドライバー](../tools/pilot.py)は localhost UDP 9001で入力を受け、VelocityControlで積分し、ヨー補正した姿勢と固定フラグを9000へ送ります。Sync版と同じ4項目を同期します。ROS 2グラフやDockerは起動しません。
 

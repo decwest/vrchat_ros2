@@ -1,19 +1,6 @@
-# Phase 4　カステラちゃんをVRChatで走らせる
+# Phase 4　全方位移動ロボットの走行記録
 
-[色付きモデル](model.md)の外観と固定リンクを使い、ROS 2の速度指令で全方位移動します。Windows版VRChatとDockerで動作します。Gazebo・SteamVR・ワールドの改修は不要です。
-
-## 軽量モデルを作る
-
-利用権限のある `ytlab_castella` を隣に用意し、vrchat_ros2のルートで実行します。Windows PowerShell、Python 3.12で検証しました。
-
-```powershell
-python -m pip install numpy pymeshlab==2025.7.post1 SpoutGL==0.1.2
-python tools/prepare_castella.py ../ytlab_castella/ytlab_castella_modules ../castella-lite
-$pkg = (Resolve-Path ../castella-lite/ytlab_castella_modules).Path
-$model = "$pkg/urdf/castella.urdf"
-```
-
-[変換処理](../tools/prepare_castella.py)は新しい出力先を必要とします。STLの頂点を共有化し、部品別に二次誤差を使って辺を縮約します。外装パネル、ディスプレイ、顔のDAEとPNGはそのままコピーします。部品の外接箱の各端が3 mmを超えて変わる場合、または全体が30,000三角形を超える場合は失敗します。失敗した出力は使わず別の出力先で再生成してください。元のモデル、生成物、アバターはこのリポジトリには含みません。
+このページは旧構成での実験記録です。現在の導入手順は[ロボットの準備](guide/robots.md)を参照してください。
 
 | Unityで確認した項目 | 元のモデル | 軽量版 |
 | --- | ---: | ---: |
@@ -26,14 +13,14 @@ $model = "$pkg/urdf/castella.urdf"
 ## UnityとVRChat
 
 1. [Unityパッケージ](../unity/VRChatROS2)を追加した作業用プロジェクトで、ロボットを付けていないアバターのルートを選択します。
-2. **Tools → VRChat ROS 2 → Create Castella test avatar from URDF** で生成した `castella.urdf` を選びます。元のアバターを無効にし、複製だけを **Build & Test** します。アップロードはしません。
+2. **Tools → VRChat ROS 2 → Create legacy omni test avatar from URDF** で生成した `castella.urdf` を選びます。元のアバターを無効にし、複製だけを **Build & Test** します。アップロードはしません。
 3. VRChatのホームでSDK Test Avatarsから末尾が **(ROS 2 Castella)** のものを選び、OSCと[Spout Stream](spout.md)をオンにします。1920 × 1080、Lens VisibilityはOffで構いません。
 
 ## ROS 2と走行試験
 
 ```powershell
-docker build -t vrchat-ros2:castella .
-docker run --rm -d --name vrchat-castella -v "${pkg}:/model:ro" -p 127.0.0.1:9001:9001/udp -p 127.0.0.1:9010:9010/udp vrchat-ros2:castella bash -lc 'source /ws/install/setup.bash && exec ros2 launch vrchat_ros2_examples castella.launch.py model_file:=/model/urdf/castella.urdf osc_host:=host.docker.internal listen_host:=0.0.0.0'
+docker build -t vrchat-ros2:desktop .
+docker run --rm -d --name vrchat-castella -v "${pkg}:/model:ro" -p 127.0.0.1:9001:9001/udp -p 127.0.0.1:9010:9010/udp vrchat-ros2:castella bash -lc 'source /ws/install/setup.bash && exec ros2 launch vrchat_ros2_examples omni.launch.py model_file:=/model/urdf/castella.urdf osc_host:=host.docker.internal listen_host:=0.0.0.0'
 python tools/shader_stream.py --list-spout
 ```
 

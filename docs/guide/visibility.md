@@ -1,6 +1,6 @@
 # Select observation targets
 
-The default is world geometry only. Add a single `vrchat_sensors` element directly under `robot` in the source model. The following Castella example includes other players and excludes the wearer.
+The default is world geometry only. Add a single `vrchat_sensors` element directly under `robot` in the source model. The following example includes other players and excludes the wearer.
 
 ```xml
 <vrchat_sensors lidar="lrf_1" rgbd="camera_2" scan_ttl="0.25">
@@ -35,6 +35,6 @@ For PR2, use the sample flags directly.
 & $py tools/bringup.py ../pr2-hri/pr2_description/urdf/pr2.urdf --dry-run
 ```
 
-For Castella, place `samples/castella_sensors.xacro` next to `castella.urdf.xacro` and include it inside the robot element with `<xacro:include filename="castella_sensors.xacro"/>`. Pass `--xacro-arg vrchat:=true --xacro-arg observe_others:=true` to the converter. The extension is omitted in the default Gazebo expansion.
+For your own robot, place `samples/vrchat_sensors.xacro` next to your main Xacro file and include it inside the robot element with `<xacro:include filename="vrchat_sensors.xacro"/>`. Replace `lrf_1` and `camera_2` in the sample with your Gazebo sensor names. Pass `--xacro-arg vrchat:=true --xacro-arg observe_others:=true` to the converter. The extension is omitted in the default Gazebo expansion.
 
 Rebuild the Hybrid avatar after changing targets. The dry run describes the URDF and cannot inspect the worn avatar. The [VRChat raycast component](https://creators.vrchat.com/avatars/avatar-components/raycast/) uses different collision handling for remote players. Review the [experiment limits](experiments.md) before planning a study.

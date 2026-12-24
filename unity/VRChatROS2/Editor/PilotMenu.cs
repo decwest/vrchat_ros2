@@ -9,10 +9,9 @@ namespace Decwest.VRChatROS2
 {
     public static class PilotMenu
     {
-        [MenuItem("Tools/VRChat ROS 2/Create Castella Pilot avatar from URDF")]
+        [MenuItem("Tools/VRChat ROS 2/Create Pilot avatar from mesh URDF")]
         static void Install() => Select(false);
 
-        [MenuItem("Tools/VRChat ROS 2/Create Castella Hybrid avatar from URDF")]
         [MenuItem("Tools/VRChat ROS 2/Create Hybrid avatar from mesh URDF")]
         static void InstallHybrid() => Select(true);
 

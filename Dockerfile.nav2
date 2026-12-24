@@ -1,5 +1,5 @@
-# Build the standard image first with -t vrchat-ros2:castella (Lyrical).
-ARG BASE_IMAGE=vrchat-ros2:castella
+# Build the standard image first with -t vrchat-ros2:desktop (Lyrical).
+ARG BASE_IMAGE=vrchat-ros2:desktop
 FROM ${BASE_IMAGE}
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-${ROS_DISTRO}-nav2-collision-monitor ros-${ROS_DISTRO}-nav2-lifecycle-manager \

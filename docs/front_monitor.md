@@ -11,7 +11,7 @@
 
 ## 前方監視の構成
 
-[起動設定](../ros2/vrchat_ros2_examples/launch/castella.launch.py)の `front_monitor:=true` で有効になります。既定のfalseは従来どおり全方位移動用です。直進監視では停止中も更新を判定できるRGB-Dを使います。Raycastの `/scan` は同時に記録でき、監視の入力からは独立しています。
+[起動設定](../ros2/vrchat_ros2_examples/launch/omni.launch.py)の `front_monitor:=true` で有効になります。既定のfalseは従来どおり全方位移動用です。直進監視では停止中も更新を判定できるRGB-Dを使います。Raycastの `/scan` は同時に記録でき、監視の入力からは独立しています。
 
 ```text
 Spout → PosePublisher → /vrchat/camera/front_points ─┐
@@ -30,7 +30,7 @@ Spout → PosePublisher → /vrchat/camera/front_points ─┐
 [軽量版の準備と着替え](castella.md)を済ませ、通常の走行コンテナを停止します。SpoutとOSCをオンにします。Windows PowerShellでリポジトリのルートから実行します。
 
 ```powershell
-docker build -t vrchat-ros2:castella .
+docker build -t vrchat-ros2:desktop .
 docker build -f Dockerfile.nav2 -t vrchat-ros2:nav .
 docker run --rm vrchat-ros2:nav bash -lc 'source install/setup.bash && python3 tests/ros_front.py'
 python tools/scan_relay.py
@@ -40,7 +40,7 @@ python tools/scan_relay.py
 
 ```powershell
 $pkg = (Resolve-Path ../castella-lite/ytlab_castella_modules).Path
-docker run --rm -d --name vrchat-castella -v "${pkg}:/model:ro" -p 127.0.0.1:19001:9001/udp -p 127.0.0.1:9010:9010/udp vrchat-ros2:nav bash -lc 'source /ws/install/setup.bash && exec ros2 launch vrchat_ros2_examples castella.launch.py front_monitor:=true model_file:=/model/urdf/castella.urdf osc_host:=host.docker.internal listen_host:=0.0.0.0'
+docker run --rm -d --name vrchat-castella -v "${pkg}:/model:ro" -p 127.0.0.1:19001:9001/udp -p 127.0.0.1:9010:9010/udp vrchat-ros2:nav bash -lc 'source /ws/install/setup.bash && exec ros2 launch vrchat_ros2_examples omni.launch.py front_monitor:=true model_file:=/model/urdf/castella.urdf osc_host:=host.docker.internal listen_host:=0.0.0.0'
 try {
   python tools/shader_stream.py --list-spout
   $reader = Start-Process python -ArgumentList "-B tools/shader_stream.py --spout VRCSender1 --urdf `"$pkg/urdf/castella.urdf`" --publish 9010 --seconds 32" -PassThru -WindowStyle Hidden

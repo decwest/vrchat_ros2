@@ -61,10 +61,10 @@ namespace Decwest.VRChatROS2
         [MenuItem("Tools/VRChat ROS 2/Create configured Spout avatar from URDF")]
         private static void InstallConfigured() => Install(true, true, true, configured: true);
 
-        [MenuItem("Tools/VRChat ROS 2/Create Castella test avatar from URDF")]
+        [MenuItem("Tools/VRChat ROS 2/Create legacy omni test avatar from URDF")]
         private static void InstallCastella() => Install(true, castella: true);
 
-        [MenuItem("Tools/VRChat ROS 2/Create Castella sync avatar from URDF")]
+        [MenuItem("Tools/VRChat ROS 2/Create sync avatar from mesh URDF")]
         private static void InstallSync() => Install(false, syncOnly: true);
 
         private static void Install(bool measurePose, bool camera = false, bool spout = false,
@@ -93,7 +93,7 @@ namespace Decwest.VRChatROS2
             bool hybrid = false)
         {
             if (syncOnly && (measurePose || camera || spout || large || configured || castella))
-                throw new ArgumentException("Select syncOnly alone for the sensor-free Castella profile.");
+                throw new ArgumentException("Select syncOnly alone for the sensor-free profile.");
             configured |= castella;
             spout |= large || configured;
             camera |= spout;
@@ -103,7 +103,7 @@ namespace Decwest.VRChatROS2
             if (original.GetComponentsInChildren<VRCRaycast>(true).Length + rayCount > 80)
                 throw new InvalidOperationException("Not enough room for 19 raycasts.");
             var clone = UnityEngine.Object.Instantiate(original, original.transform.parent);
-            clone.name = original.name + (syncOnly ? " (ROS 2 Sync)" : castella ? " (ROS 2 Castella)" : configured ? " (ROS 2 Configured)" : large ? " (ROS 2 Spout 160)" : spout ? " (ROS 2 Spout)" : camera ? " (ROS 2 Camera)" :
+            clone.name = original.name + (syncOnly ? " (ROS 2 Sync)" : castella ? " (ROS 2 Omni)" : configured ? " (ROS 2 Configured)" : large ? " (ROS 2 Spout 160)" : spout ? " (ROS 2 Spout)" : camera ? " (ROS 2 Camera)" :
                 measurePose ? " (ROS 2 Pose)" : " (ROS 2 Test)");
             string folder = "Assets/VRChatROS2_" + Guid.NewGuid().ToString("N").Substring(0, 10);
             bool created = false;
@@ -134,7 +134,7 @@ namespace Decwest.VRChatROS2
                     throw new InvalidOperationException("Cannot create a new asset folder.");
                 created = true;
                 Transform laser, body;
-                string label = "Castella";
+                string label = "Robot";
                 bool lateral = true;
                 Urdf.CameraSpec spec;
                 int lidarTargets = World, rgbdTargets = World;
@@ -166,7 +166,7 @@ namespace Decwest.VRChatROS2
                         }
                     }
                     else if (syncOnly && !links.ContainsKey("vrchat_camera_optical_frame"))
-                        throw new FormatException("Use tools/prepare_robot.py or tools/prepare_castella.py.");
+                        throw new FormatException("Use tools/prepare_robot.py.");
                     spec = castella || camera ? Urdf.ReadCamera(robot, links, true, false) : null;
                     if (spec != null) spec.Targets = rgbdTargets;
                     laser = rayCount == 0 ? null : links[castella ? "laser_link" : (string)profile.Attribute("laser")];

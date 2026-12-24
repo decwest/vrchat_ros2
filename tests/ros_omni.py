@@ -84,7 +84,7 @@ if __name__ == '__main__':
         ET.SubElement(joint, 'child', link='base_link')
         tree.write(path)
         process = subprocess.Popen(['ros2', 'launch', 'vrchat_ros2_examples',
-                                    'castella.launch.py', 'model_file:=' + str(path),
+                                    'omni.launch.py', 'model_file:=' + str(path),
                                     'osc_port:=19000', 'listen_port:=19001'])
         try:
             check()

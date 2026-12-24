@@ -1,6 +1,6 @@
 # Phase 7　URDFからHybridアバターを作る
 
-TurtleBot3 Burger、PR2、WHILL CR2、カステラちゃんを共通の手順でPC版VRChatへ導入します。まずWindows上でこのリポジトリのルートに移動します。成果物はリポジトリの外に置きます。
+TurtleBot3 BurgerとPR2を共通の手順でPC版VRChatへ導入します。まずWindows上でこのリポジトリのルートに移動します。成果物はリポジトリの外に置きます。
 
 ## Burgerで始める
 
@@ -83,12 +83,6 @@ docker run --rm -v "${model}:/model.urdf:ro" vrchat-ros2:desktop bash -c 'source
 ```powershell
 # ROBOTISのソースを既に持っている場合。拡張子が.urdfでもXacroを使用
 python tools/prepare_robot.py ../turtlebot3/turtlebot3_description/urdf/turtlebot3_burger.urdf ../local-lite --name turtlebot3_burger --menu Burger --xacro
-
-# WHILL_CR2_clean_URDF.zipを展開し、package://形式のバスケットなし標準版を使用
-python tools/prepare_robot.py ../whill_cr2_clean_description/urdf/whill_cr2_clean.urdf ../robots-lite --name whill_cr2 --menu WHILL
-
-# カステラちゃんの元モデル
-python tools/prepare_robot.py ../ytlab_castella/ytlab_castella_modules/urdf/urdf.urdf ../robots-lite --name castella --menu Castella --drive omni
 ```
 
 Unity側は上記と同じです。`--menu` がExpressionsの表示名になります。入力モデルの取得と利用条件の確認は各自で行ってください。`--xacro` は信頼できる入力にのみ使います。ROSパッケージの検索を伴うXacroは必要な環境で事前に展開してください。

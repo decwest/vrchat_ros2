@@ -90,7 +90,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / 'fixture.urdf'
         path.write_text(fixture())
-        process = subprocess.Popen(['ros2', 'launch', 'vrchat_ros2_examples', 'castella.launch.py',
+        process = subprocess.Popen(['ros2', 'launch', 'vrchat_ros2_examples', 'omni.launch.py',
                                     'model_file:=' + str(path), 'front_monitor:=true',
                                     'osc_port:=19000', 'listen_port:=19001'])
         try:

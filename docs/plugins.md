@@ -81,10 +81,10 @@ Hybrid版で装着者を除外し、ワールドと他のプレイヤーを観�
 
 ### Xacroで切り替える
 
-[カステラちゃん用の設定](../samples/castella_sensors.xacro)を `castella.urdf.xacro` と同じ場所に置き、後者の `</robot>` の直前に次の行を追加します。通常の展開では追加設定が出力されず、`vrchat:=true` のときだけ有効です。
+[センサー設定例](../samples/vrchat_sensors.xacro)を `castella.urdf.xacro` と同じ場所に置き、後者の `</robot>` の直前に次の行を追加します。通常の展開では追加設定が出力されず、`vrchat:=true` のときだけ有効です。
 
 ```xml
-<xacro:include filename="castella_sensors.xacro"/>
+<xacro:include filename="vrchat_sensors.xacro"/>
 ```
 
 ```powershell
@@ -124,7 +124,7 @@ Unityでの回帰試験には、使い捨てプロジェクトの `Assets/Editor
 
 システム名は `gz::sim::systems::` または `ignition::gazebo::systems::` から始まる完全名で指定します。未対応のプラグインは変換時に表示して除外します。対応する走行宣言がない機体は従来どおり差動走行で、`--drive omni` も指定できます。競合する走行指定はエラーです。既定トピックは `cmd_vel`（TwistStamped）、`odom`、`scan`、`vrchat/camera` です。Gazeboのメッセージ型、更新周期、共分散設定は引き継ぎません。
 
-センサーは名前で明示的に選び、姿勢は固定ジョイントで指定します。`sensor/pose` は省略または属性なしの `0 0 0 0 0 0` のみ対応します。多層LiDARは非対応です。カステラちゃんの例では `/model/castella/cmd_vel`、`/model/castella/odometry`、`/lrf_1/scan`、`/camera_2/depth/image_raw`、`/camera_2/points` などを使います。前方監視は自動起動しません。従来の `sync.launch.py` や `castella.launch.py` は同時起動しないでください。
+センサーは名前で明示的に選び、姿勢は固定ジョイントで指定します。`sensor/pose` は省略または属性なしの `0 0 0 0 0 0` のみ対応します。多層LiDARは非対応です。カステラちゃんの例では `/model/castella/cmd_vel`、`/model/castella/odometry`、`/lrf_1/scan`、`/camera_2/depth/image_raw`、`/camera_2/points` などを使います。前方監視は自動起動しません。従来の `sync.launch.py` や `omni.launch.py` は同時起動しないでください。
 
 LiDARの `lidar/range` または `ray/range` の `min`、`max` を読み、0.02〜5 mとの共通部分をLaserScanの有効範囲にします。範囲指定がなければ0.02〜5 mです。重なりのない範囲や片側だけの指定は拒否します。角度、サンプル数、分解能、ノイズ設定は引き継ぎません。
 
