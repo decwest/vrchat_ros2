@@ -26,7 +26,7 @@ def asset_path(package, uri):
     return path
 
 
-def read_robot(file, expand, mappings=None):
+def read_robot(file, expand, mappings=None, base_height=None):
     if expand:
         import xacro
         # Resolve direct self-includes even on Windows without an ament index.
@@ -45,15 +45,37 @@ def read_robot(file, expand, mappings=None):
     if robot.tag != "robot" or any("xacro" in e.tag for e in robot.iter()):
         raise ValueError("Expected an expanded URDF. Use --xacro for trusted Xacro input.")
     links = [link.get("name") for link in robot.findall("link")]
-    if not all(links) or len(set(links)) != len(links):
+    if not links or not all(links) or len(set(links)) != len(links):
         raise ValueError("Missing or duplicate link names")
     parents = {}
     for joint in robot.findall("joint"):
-        child = joint.find("child").get("link")
-        parent = joint.find("parent").get("link")
+        endpoints = [joint.find(tag) for tag in ("child", "parent")]
+        child, parent = (e.get("link") if e is not None else None for e in endpoints)
         if child not in links or parent not in links or child in parents:
             raise ValueError(f"Invalid joint {joint.get('name')}")
         parents[child] = parent
+    # Keep the output frame contract shared by the ROS bridge and Unity importer.
+    roots = set(links) - parents.keys()
+    if roots == {"base_link"}:
+        if "base_footprint" in links:
+            raise ValueError("base_footprint already exists below base_link")
+        height = 0.0 if base_height is None else base_height
+        if not math.isfinite(height):
+            raise ValueError("--base-height must be finite")
+        names = {j.get("name") for j in robot.findall("joint")}
+        name = "vrchat_base_mount"
+        while name in names:
+            name += "_"
+        ET.SubElement(robot, "link", name="base_footprint")
+        mount = ET.SubElement(robot, "joint", name=name, type="fixed")
+        ET.SubElement(mount, "parent", link="base_footprint")
+        ET.SubElement(mount, "child", link="base_link")
+        ET.SubElement(mount, "origin", xyz=f"0 0 {height}")
+        parents["base_link"] = "base_footprint"
+    elif roots != {"base_footprint"}:
+        raise ValueError("Expected one tree rooted at base_footprint or base_link")
+    elif base_height is not None:
+        raise ValueError("--base-height requires a base_link root")
     for link in links:
         seen = set()
         while link in parents and link not in seen:
@@ -85,7 +107,7 @@ def allocate(counts, uses, budget):
 
 
 def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
-            lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=()):
+            lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=(), base_height=None):
     file = file.resolve()
     package = file.parent.parent
     if file.parent.name != "urdf" or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
@@ -101,7 +123,7 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
         if not expand or not sep or not key or key in mappings:
             raise ValueError("Use --xacro with unique --xacro-arg name:=value assignments")
         mappings[key] = value
-    robot = read_robot(file, expand, mappings)
+    robot = read_robot(file, expand, mappings, base_height)
     if joint:
         from fixed_pose import bake_pose
         bake_pose(robot, joint)
@@ -180,6 +202,8 @@ if __name__ == "__main__":
     parser.add_argument("--pose", action="store_true", help="Include Spout pose even without RGB-D")
     parser.add_argument("--xacro", dest="expand", action="store_true", help="Expand a trusted Xacro input")
     parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
+    parser.add_argument("--base-height", type=float, metavar="METRES",
+                        help="Signed Z of a base_link root above the generated base_footprint (default 0)")
     parser.add_argument("--budget", type=int, default=30000)
     parser.add_argument("--joint", action="append", default=[], metavar="NAME:=VALUE",
                         help="Freeze all joints, specifying radians or metres (repeatable, rest zero)")

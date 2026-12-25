@@ -42,6 +42,42 @@ class RobotPreparationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.file, self.output, "test", "Test", "omni")
 
+    def test_base_link_input(self):
+        source = self.file.read_text().replace("base_footprint", "base_link")
+        self.file.write_text(source)
+        result = prepare(self.file, self.output, "test", "Test", "omni", base_height=0.35)
+        doc = ET.parse(result)
+        joint = doc.find("joint[@name='vrchat_base_mount']")
+        self.assertEqual(joint.get("type"), "fixed")
+        self.assertEqual(joint.find("parent").get("link"), "base_footprint")
+        self.assertEqual(joint.find("child").get("link"), "base_link")
+        self.assertEqual(joint.find("origin").get("xyz"), "0 0 0.35")
+        self.assertEqual(doc.find("joint[@name='wheel']/parent").get("link"), "base_link")
+        self.assertEqual(self.file.read_text(), source)
+
+    def test_generated_joint_name_and_offset(self):
+        s = self.file.read_text().replace("base_footprint", "base_link")
+        self.file.write_text(s.replace("wheel", "vrchat_base_mount"))
+        for height in (None, -0.1):
+            doc = read_robot(self.file, False, base_height=height)
+            self.assertEqual(len({j.get("name") for j in doc.findall("joint")}), 2)
+            mount = doc.find("joint[@type='fixed']")
+            self.assertEqual(float(mount.find("origin").get("xyz").split()[2]), height or 0)
+        for h in (float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                read_robot(self.file, False, base_height=h)
+
+    def test_ambiguous_roots(self):
+        with self.assertRaisesRegex(ValueError, "requires a base_link root"):
+            read_robot(self.file, False, base_height=0.2)
+        s = self.file.read_text().replace("base_footprint", "base_link")
+        for bad in (s.replace("body", "base_footprint"),
+                    s.replace("</robot>", '<link name="other"/></robot>'),
+                    s.replace("base_link", "other")):
+            self.file.write_text(bad)
+            with self.assertRaises(ValueError):
+                read_robot(self.file, False)
+
     def test_fixed_configuration(self):
         path = prepare(self.file, self.output, "test", "Test", "omni", joint=["wheel:=0.4"])
         wheel = ET.parse(path).find("joint")
