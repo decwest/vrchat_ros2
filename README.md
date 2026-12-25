@@ -2,7 +2,7 @@
 
 Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Unity editor tool builds the robot into your avatar from a URDF. You can use the VRChat Expressions menu, send velocity commands over OSC, or inspect the robot's RGB-D point cloud in RViz2. The world needs no modifications.
 
-**Development preview** · PC VRChat on Windows · [Documentation](https://decwest.github.io/vrchat_ros2/) · [ROS 2 integration tests](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml) · [MIT](LICENSE)
+[**v0.1.0**](https://github.com/decwest/vrchat_ros2/releases/tag/v0.1.0) · PC VRChat on Windows · [Documentation](https://decwest.github.io/vrchat_ros2/) · [ROS 2 integration tests](https://github.com/decwest/vrchat_ros2/actions/workflows/ros.yml) · [MIT](LICENSE)
 
 ![A mobile robot at the red torii gate in TSUKUYOMI](docs/_static/tsukuyomi.jpg)
 

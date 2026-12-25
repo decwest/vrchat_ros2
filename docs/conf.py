@@ -1,10 +1,10 @@
 """Build with python -m sphinx -W docs docs/_build/html."""
-import os
+from pathlib import Path
 
 project = "vrchat_ros2"
 author = "decwest"
 copyright = "2026, decwest"
-release = os.getenv("DOCS_VERSION", "development")
+release = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="ascii").strip()
 language = "en"
 extensions = ["myst_parser", "sphinx_rtd_theme"]
 myst_heading_anchors = 4

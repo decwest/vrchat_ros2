@@ -2,9 +2,9 @@ name: Documentation
 on:
   workflow_dispatch:
   push:
-    paths: ['LICENSE', 'docs/**', '.github/check_manual.py', 'README.md', '.github/workflows/docs.yml']
+    paths: ['VERSION', 'CHANGELOG.md', 'ros2/*/package.xml', 'unity/VRChatROS2/package.json', 'LICENSE', 'docs/**', '.github/check_manual.py', 'README.md', '.github/workflows/docs.yml']
   pull_request:
-    paths: ['LICENSE', 'docs/**', '.github/check_manual.py', 'README.md', '.github/workflows/docs.yml']
+    paths: ['VERSION', 'CHANGELOG.md', 'ros2/*/package.xml', 'unity/VRChatROS2/package.json', 'LICENSE', 'docs/**', '.github/check_manual.py', 'README.md', '.github/workflows/docs.yml']
 permissions:
   contents: read
 jobs:

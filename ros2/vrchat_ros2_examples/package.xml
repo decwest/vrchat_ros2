@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>vrchat_ros2_examples</name>
-  <version>0.0.1</version>
+  <version>0.1.0</version>
   <description>Example robot descriptions for the vrchat_ros2 project.</description>
   <maintainer email="47899069+decwest@users.noreply.github.com">decwest</maintainer>
   <license>MIT</license>
