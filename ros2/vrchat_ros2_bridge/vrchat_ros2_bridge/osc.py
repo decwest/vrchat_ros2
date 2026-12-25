@@ -30,16 +30,18 @@ def compensate_yaw(angle):
     return start + weight * step
 
 
-def pose_packets(x, y, yaw, *, compensate=False):
+def pose_packets(x, y, yaw, *, compensate=False, extent=EXTENT):
     """ROS odom (forward, left, CCW) -> Unity (right, forward, clockwise)."""
     if not all(map(math.isfinite, (x, y, yaw))):
         raise ValueError("non-finite pose")
-    if max(abs(x), abs(y)) > EXTENT:
-        raise ValueError("outside the +/-5 m avatar workspace")
+    if not math.isfinite(extent) or extent <= 0:
+        raise ValueError("Invalid workspace extent")
+    if max(abs(x), abs(y)) > extent:
+        raise ValueError(f"outside the +/-{extent:g} m avatar workspace")
     angle = math.atan2(math.sin(yaw), math.cos(yaw))
     if compensate:
         angle = compensate_yaw(angle)
-    return (packet("X", -y / EXTENT), packet("Z", x / EXTENT),
+    return (packet("X", -y / extent), packet("Z", x / extent),
             packet("Yaw", -angle / math.pi), packet("Lock", True))
 
 

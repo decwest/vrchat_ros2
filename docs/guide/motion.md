@@ -31,4 +31,28 @@ The managed session integrates commanded motion. The `odom_topic` field selects 
 
 Select `--pose` or declare a Gazebo PosePublisher. RGB-D also enables pose. The shader encodes the rendered robot pose in the VRChat stream camera. The Windows receiver decodes it and ROS 2 publishes `geometry_msgs/msg/PoseStamped` on `/vrchat/pose`. Compare changes relative to the starting pose when checking odometry. This observation covers the robot and does not report participant poses or every robot link.
 
-Motion is limited to ±5 m along each planar axis from the anchor. The wearer's walking distance is independent of this limit.
+## Workspace
+
+Prepared Hybrid robots default to ±5 m per planar axis relative to the initial robot pose. This is a square in the odometry frame. Turning does not rotate its boundaries. Walking away from an anchored robot does not consume travel. Sensor ranges are independent.
+
+Set the half-width in metres when generating a model with `samples/pr2.py`, `samples/turtlebot3_burger.py` or `tools/prepare_robot.py`. For example:
+
+```powershell
+& $py samples/pr2.py ../pr2-long --workspace-extent 100
+$model = "../pr2-long/pr2_description/urdf/pr2.urdf"
+& $py tools/bringup.py $model --dry-run
+```
+
+Alternatively put this element directly under `<robot>` in the source URDF or Xacro:
+
+```xml
+<vrchat_workspace extent="100"/>
+```
+
+The source element and CLI must agree if both are present. The prepared `<vrchat>` profile stores `workspace_extent`. The converter accepts 0.01 to 200 m, from one standalone step to the current experimental upper bound. This is a software range, not a guarantee of visibility or tracking.
+
+**Rebuild the avatar and use the same generated URDF for ROS 2.** Update the Docker image when upgrading from a version without workspace support. OSC packets carry normalized positions without a scale identifier. A 100 m avatar with a 5 m bridge will move 20 times farther than commanded. Check the extent printed by bringup before enabling motion. For the optional PC Pilot, pass `--model` with the prepared URDF. The standalone OSC demo and pose trial accept `--workspace-extent` and keep their original trajectories.
+
+Velocity control rejects a step that would leave the square and stops at the last valid pose. Command motion back inside to resume. Managed sessions report `workspace_extent_m` and `workspace_limited` on `/diagnostics`. A blocked translation stays flagged until translation succeeds or the session resets. Standalone uses 1 cm increments. PC Pilot rejects a whole menu move if its endpoint would exceed the limit.
+
+Long ranges are experimental. With default [VRChat float synchronization](https://creators.vrchat.com/avatars/animator-parameters/), observers receive roughly one position step per 1/127 of the half-width (about 79 cm at ±100 m). The local OSC input has higher precision. Check remote motion, visibility and pose feedback separately. The optional legacy Contact probe remains calibrated for the original workspace.

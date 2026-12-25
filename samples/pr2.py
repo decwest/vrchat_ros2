@@ -87,6 +87,8 @@ def adapt(package, lidar=False, rgbd=False, height=None, lidar_targets=None, rgb
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--workspace-extent", type=float, metavar="METRES",
+                        help="Planar travel per axis from the start (default +/-5 m)")
     parser.add_argument("--lidar", action="store_true", help="Use the base laser")
     parser.add_argument("--rgbd", action="store_true", help="Render depth at the left wide camera")
     parser.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
@@ -109,7 +111,8 @@ def main():
         package = Path(tmp) / "pr2_description"
         source = adapt(package, args.lidar, args.rgbd, args.depth_scan_height,
                        args.lidar_targets, args.rgbd_targets)
-        model = prepare(source, args.output, "pr2", "PR2", "omni", joint=posture())
+        model = prepare(source, args.output, "pr2", "PR2", "omni", joint=posture(),
+                        workspace_extent=args.workspace_extent)
         dest = model.parent.parent
         shutil.copyfile(package / "package.xml", dest / "upstream-package.xml")
         (dest / "SOURCE.txt").write_text(

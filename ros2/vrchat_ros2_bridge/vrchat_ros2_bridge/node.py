@@ -10,7 +10,8 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 
-from vrchat_ros2_bridge.osc import packet, pose_packets, receive
+from vrchat_ros2_bridge.osc import EXTENT, packet, pose_packets, receive
+from vrchat_ros2_plugins.velocity import workspace_extent
 from vrchat_ros2_plugins import scan
 
 
@@ -18,6 +19,10 @@ class AvatarLink:
     """Shared UDP transport for legacy odometry input and managed simulation."""
 
     def open_link(self):
+        # Managed simulation shares the controller node and its declared parameter.
+        if not self.has_parameter("workspace_extent"):
+            self.declare_parameter("workspace_extent", EXTENT)
+        self.extent = workspace_extent(self.get_parameter("workspace_extent").value)
         host = self.declare_parameter("osc_host", "127.0.0.1").value
         port = self.declare_parameter("osc_port", 9000).value
         bind = self.declare_parameter("listen_host", "127.0.0.1").value
@@ -46,7 +51,8 @@ class AvatarLink:
         q = pose.orientation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y**2 + q.z**2))
         try:
-            packets = pose_packets(pose.position.x, pose.position.y, yaw, compensate=self.compensate_yaw)
+            packets = pose_packets(pose.position.x, pose.position.y, yaw, compensate=self.compensate_yaw,
+                                   extent=self.extent)
             for data in packets:
                 self.sock.sendto(data, self.target)
             self.locked = True

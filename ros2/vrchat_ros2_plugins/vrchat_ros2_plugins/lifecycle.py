@@ -50,6 +50,7 @@ class Session:
     def reset(self, now):
         self.pause(now)
         self.control.pose = Pose(*STOP)
+        self.control.workspace_limited = False
         # Retain the original world reference. A reset must be observed at that origin.
         self.pose_at = self.depth_at = -math.inf
         self.observed = self.mismatch_since = None

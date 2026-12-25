@@ -197,6 +197,9 @@ class Simulation(AvatarLink, Controller):
         if not issue and s.camera and not s.center:
             d.message = "ready, center depth unavailable"
 
+        if not issue and self.control.workspace_limited:
+            d.level = DiagnosticStatus.WARN
+            d.message = "workspace limit reached"
         status = (s.state.name, d.message)
         if status != self.last_status:
             self.get_logger().info(f"{self.prefix} {s.state.name} - {d.message}")
@@ -206,7 +209,9 @@ class Simulation(AvatarLink, Controller):
             return f"{now - stamp:.3f}" if math.isfinite(stamp) else "unavailable"
 
         values = dict(state=s.state.name, ready=str(not issue), external=str(s.external),
-                      last_fault=s.fault, lock_age_s=age(s.lock_at))
+                      last_fault=s.fault, lock_age_s=age(s.lock_at),
+                      workspace_extent_m=str(self.control.extent),
+                      workspace_limited=str(self.control.workspace_limited))
         if self.scan_pub is not None:
             latest, statistics = self.rays.statistics(now)
             values["scan_age_s"] = age(latest)

@@ -43,7 +43,8 @@ def setup(context):
     profile = read_profile(ET.parse(path).getroot())
     prefix = service_prefix(arg("service_namespace"))
     pose_port = int(arg("pose_port"))
-    actions = [LogInfo(msg=f"Hybrid {profile.drive}, cmd={profile.command}, services={prefix}, PAUSED")]
+    actions = [LogInfo(msg=f"Hybrid {profile.drive}, cmd={profile.command}, "
+                           f"workspace=+/-{profile.workspace_extent:g} m, services={prefix}, PAUSED")]
     if profile.pose:
         if sys.platform == "win32":
             actions.append(ExecuteProcess(

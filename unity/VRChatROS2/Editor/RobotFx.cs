@@ -89,7 +89,20 @@ namespace Decwest.VRChatROS2
                 AnimationCurve.Constant(0, 1, value));
         }
 
-        internal void Axis(Transform target, string axis, bool hybrid = false)
+        // Share the translation/rotation clips without cloning serialized asset pointers.
+        private BlendTree AxisCopy(BlendTree source, string parameter)
+        {
+            var tree = new BlendTree {
+                name = parameter, blendParameter = parameter, blendType = BlendTreeType.Simple1D,
+                useAutomaticThresholds = false
+            };
+            AssetDatabase.AddObjectToAsset(tree, fx);
+            foreach (var child in source.children) tree.AddChild(child.motion, child.threshold);
+            EditorUtility.SetDirty(tree);
+            return tree;
+        }
+
+        internal void Axis(Transform target, string axis, bool hybrid, float extent)
         {
             string name = "VRCROS_" + axis;
             string path = AnimationUtility.CalculateTransformPath(target, root);
@@ -115,7 +128,7 @@ namespace Decwest.VRChatROS2
                 }
                 else
                 {
-                    var p = (axis == "X" ? Vector3.right : Vector3.forward) * (5 * t);
+                    var p = (axis == "X" ? Vector3.right : Vector3.forward) * (extent * t);
                     for (int j = 0; j < 3; j++)
                         Curve(clip, path, typeof(Transform), "m_LocalPosition." + "xyz"[j], p[j]);
                 }
@@ -128,9 +141,7 @@ namespace Decwest.VRChatROS2
                 Parameter(Builtin + axis, true);
                 var local = machine.AddState("Standalone");
                 local.writeDefaultValues = false;
-                var copy = UnityEngine.Object.Instantiate(tree);
-                copy.name = copy.blendParameter = Builtin + axis;
-                AssetDatabase.AddObjectToAsset(copy, fx);
+                var copy = AxisCopy(tree, Builtin + axis);
                 local.motion = copy;
                 machine.defaultState = local;
                 Go(local, state, External);

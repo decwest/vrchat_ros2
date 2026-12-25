@@ -4,6 +4,15 @@ import math
 from .pose import Pose
 
 STOP = (0., 0., 0.)
+DEFAULT_EXTENT = 5.0
+
+
+def workspace_extent(value):
+    """Half-width in metres, independent of the sensor ranges."""
+    value = float(value)
+    if not 0.01 <= value <= 200.0:
+        raise ValueError("workspace_extent must be 0.01..200 metres per axis")
+    return value
 
 
 class VelocityControl:
@@ -12,7 +21,8 @@ class VelocityControl:
             raise ValueError(f"Unknown drive: {drive}")
         self.drive = drive
         self.last = self.expires = now
-        self.extent = extent
+        self.extent = workspace_extent(extent)
+        self.workspace_limited = False
         self.timeout = timeout
         self.pose = Pose(*STOP)
         self.velocity = STOP
@@ -43,6 +53,9 @@ class VelocityControl:
         y += scale * (vx*s + vy*c)
         if max(abs(x), abs(y)) > self.extent:
             self.velocity = STOP
+            self.workspace_limited = True
             return self.pose
+        if (x, y) != self.pose[:2]:
+            self.workspace_limited = False
         self.pose = Pose(x, y, math.remainder(yaw + 2*half, math.tau))
         return self.pose

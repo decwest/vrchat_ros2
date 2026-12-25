@@ -17,8 +17,10 @@ class Controller(Node):
         super().__init__("velocity_control")
         self.front = self.declare_parameter('front_only', False).value
         drive = self.declare_parameter('drive', 'omni').value
-        self.control = VelocityControl(time.monotonic(), EXTENT, timeout=.2 if self.front else .5,
+        extent = self.declare_parameter("workspace_extent", EXTENT).value
+        self.control = VelocityControl(time.monotonic(), extent, timeout=.2 if self.front else .5,
                                        drive=drive)
+        self.limit_reported = False
         self.pub = self.create_publisher(Odometry, 'odom', 1)
         self.tf = TransformBroadcaster(self)
         self.create_subscription(TwistStamped, 'cmd_vel', self.command, 1)
@@ -37,6 +39,10 @@ class Controller(Node):
 
     def publish_pose(self):
         x, y, yaw = self.control.advance(time.monotonic())
+        if self.control.workspace_limited and not self.limit_reported:
+            self.get_logger().warning(
+                f"Translation blocked at +/-{self.control.extent:g} m. Command motion back inside the workspace.")
+        self.limit_reported = self.control.workspace_limited
         odom = Odometry()
         odom.header.stamp = self.get_clock().now().to_msg()
         odom.header.frame_id = 'odom'

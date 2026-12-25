@@ -25,6 +25,8 @@ from vrchat_ros2_plugins.observation import packets, RGB_BYTES, DEPTH_BYTES
 from vrchat_ros2_plugins.pose import Observation, Pose
 from vrchat_ros2_plugins.profile import configure
 
+WORKSPACE = 100.0
+
 
 def exercise(sock, viewer=None):
     n = rclpy.create_node("lifecycle_test")
@@ -64,7 +66,7 @@ def exercise(sock, viewer=None):
                     echo("External" if key == "OSC" else key, value)
         if enabled and values.get("Lock") and stream:
             tick += 1
-            x = 0. if frozen else values["Z"] * 5
+            x = 0. if frozen else values["Z"] * WORKSPACE
             sample = Observation(tick, Pose(10. + x, 3., 0.), .1)
             for data in packets(sample, rgb, depth):
                 sock.sendto(data, ("127.0.0.1", 19010))
@@ -139,6 +141,8 @@ def exercise(sock, viewer=None):
         return {v.key: v.value for v in reports[-1].values}
 
     assert scan_status()["scan_state"] == "waiting"
+    assert float(scan_status()["workspace_extent_m"]) == WORKSPACE
+    assert scan_status()["workspace_limited"] == "False"
     assert float(scan_status()["scan_ttl_s"]) == .35
     echo("R09_Ratio", .5)
     until(lambda: bool(lasers))
@@ -207,7 +211,7 @@ if __name__ == "__main__":
             <depth_scan min_height="0.20" max_height="0.40"/></vrchat_sensors>"""))
         robot.find("gazebo/sensor[@name='right']").append(ET.fromstring(
             "<lidar><range><min>0.125</min><max>3</max></range></lidar>"))
-        configure(robot, "Demo")
+        configure(robot, "Demo", extent=WORKSPACE)
         ET.ElementTree(robot).write(path)
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)

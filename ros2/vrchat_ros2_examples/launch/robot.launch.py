@@ -36,7 +36,7 @@ def setup(context):
     bridge = "vrchat_ros2_bridge"
     managed = arg("managed") == "true"
     motion = [("cmd_vel", p.command), ("odom", p.odom)]
-    link = {"osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
+    link = {"workspace_extent": p.workspace_extent, "osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
             "listen_host": arg("listen_host"), "compensate_yaw": True,
             "listen_port": int(arg("listen_port")) if p.laser or managed else 0,
             "enable_scan": bool(p.laser), "scan_frame": p.laser or "laser_link",
@@ -58,7 +58,7 @@ def setup(context):
     else:
         nodes.extend([
             Node(package=bridge, executable="velocity_control",
-                 parameters=[{"drive": p.drive}], remappings=motion),
+                 parameters=[{"drive": p.drive, "workspace_extent": p.workspace_extent}], remappings=motion),
             Node(package=bridge, executable="osc_bridge", parameters=[link],
                  remappings=[("diff_drive_controller/odom", p.odom), ("scan", p.scan)]),
         ])

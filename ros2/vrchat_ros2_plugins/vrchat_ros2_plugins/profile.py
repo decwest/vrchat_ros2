@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import re
 import xml.etree.ElementTree as ET
 
+from .velocity import DEFAULT_EXTENT, workspace_extent
 from .model import camera_from_urdf, scan_height
 from .scan import MAX_RANGE, MIN_RANGE, validate_scan
 
@@ -29,6 +30,7 @@ class Profile:
     depth_scan_height: str = ""
     lidar_targets: str = "world"
     rgbd_targets: str = "world"
+    workspace_extent: float = DEFAULT_EXTENT
 
 
 def _targets(p, key, enabled):
@@ -79,7 +81,8 @@ def read_profile(robot):
     scan_height(height, camera)
     return Profile(p.get("drive"), command, odom, laser, scan, pose, camera,
                    minimum, maximum, ttl, height, _targets(p, "lidar_targets", laser),
-                   _targets(p, "rgbd_targets", camera))
+                   _targets(p, "rgbd_targets", camera),
+                   workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)))
 
 
 def _visibility(config, p, lidar, rgbd):
@@ -184,7 +187,7 @@ def _camera(robot, link, sensor):
     print(f"RGB-D {original} -> {size}, clip {clip.findtext('near')}..{clip.findtext('far')} m")
 
 
-def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
+def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent=None):
     """Replace simulator extensions on an in-memory copy, before mesh simplification."""
     systems = {}
     for plugin in robot.findall("gazebo/plugin"):
@@ -208,6 +211,18 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
     if robot.find("vrchat") is not None:
         raise ValueError("Use the original URDF, not a prepared profile")
     p = ET.SubElement(robot, "vrchat", menu=menu, drive=drive or inferred or "differential")
+    workspaces = robot.findall("vrchat_workspace")
+    if workspaces:
+        item = workspaces[0]
+        if (len(workspaces) != 1 or set(item.attrib) != {"extent"} or len(item)
+                or (item.text or "").strip()):
+            raise ValueError("Expected one vrchat_workspace with an extent attribute")
+        source = workspace_extent(item.get("extent"))
+        if extent is not None and workspace_extent(extent) != source:
+            raise ValueError("--workspace-extent conflicts with vrchat_workspace")
+        extent = source
+    if extent is not None:
+        p.set("workspace_extent", str(workspace_extent(extent)))
     lidar, rgbd = _selection(robot, p, lidar, rgbd)
 
     def topic(key, element, field):

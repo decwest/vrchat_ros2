@@ -68,7 +68,7 @@ Start-Process docs/_build/html/index.html
 
 ROS 2 Lyrical is the primary development target. CI exercises Lyrical, Jazzy and Humble with simulated peers. Live VRChat tests are separate. The local SDK test avatar is visible only to its wearer. Other participants need the wearer to use an uploaded avatar.
 
-The robot moves within ±5 m on each planar axis from its anchor. It has no physical collision response. Treat missing sensor data as unknown. Standalone control refers to avatar-only operation on PC VRChat. A native Quest build is outside the current scope.
+The default travel limit is ±5 m per planar axis from the starting pose. Set [the workspace](docs/guide/motion.md#workspace) when preparing a Hybrid model. It has no physical collision response. Treat missing sensor data as unknown. Standalone control refers to avatar-only operation on PC VRChat. A native Quest build is outside the current scope.
 
 ## License
 
