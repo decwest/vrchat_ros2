@@ -129,6 +129,14 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
         bake_pose(robot, joint)
     robot.set("name", name)
     configure(robot, menu, drive, lidar, rgbd, pose)
+    from dae_materials import expand_colors
+    with tempfile.TemporaryDirectory() as scratch:
+        generated = expand_colors(robot, package, Path(scratch), asset_path)
+        return write_assets(robot, package, dest, output, name, budget, generated)
+
+
+def write_assets(robot, package, dest, output, name, budget, generated):
+    relative = {path: uri.split("/", 3)[3] for uri, path in generated.items()}
     uses, counts, scales = Counter(), {}, {}
     copies = set()
     for texture in robot.findall(".//material/texture"):
@@ -141,7 +149,8 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
         mesh = visual.find("geometry/mesh")
         if mesh is None or visual.find("material") is None:
             raise ValueError("Expected a mesh visual with material")
-        path = asset_path(package, mesh.get("filename", ""))
+        uri = mesh.get("filename", "")
+        path = generated.get(uri) or asset_path(package, uri)
         scale = list(map(float, mesh.get("scale", "1 1 1").split()))
         if len(scale) != 3 or not all(math.isfinite(x) and x > 0 for x in scale):
             raise ValueError(f"Invalid scale: {path}")
@@ -169,7 +178,7 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
         before = after = panels
         peak = 0.
         for src in sorted(copies | counts.keys()):
-            dst = stage / src.relative_to(package)
+            dst = stage / (relative.get(src) or src.relative_to(package))
             dst.parent.mkdir(parents=True, exist_ok=True)
             if src in copies:
                 shutil.copyfile(src, dst)

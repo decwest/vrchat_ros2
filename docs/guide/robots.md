@@ -33,7 +33,15 @@ Start with a single URDF tree rooted at `base_footprint` or `base_link`. For a `
 
 Use a fixed joint to locate each sensor. Select a single drive system and up to one planar laser and one camera. Use `--joint name:=value` to bake a fixed posture, in radians or metres. The [plugin catalog](catalog.md) lists which Gazebo settings carry over.
 
-Place the description in `PACKAGE/urdf/`. Each visual needs a mesh and a material. Use package-relative references such as `package://cart_description/meshes/body.stl` and keep the assets in the same package. The converter accepts binary STL and DAE meshes. Choose a fresh output directory outside the input package.
+Place the description in `PACKAGE/urdf/`. Each visual needs a mesh. Binary STL requires a named URDF material. Use package-relative references such as `package://cart_description/meshes/body.stl` and keep the assets in the same package. The converter accepts binary STL and DAE meshes. Choose a fresh output directory outside the input package.
+
+For static COLLADA meshes with embedded colors, install the optional reader in the same environment:
+
+```powershell
+& $py -m pip install pycollada==0.9.3
+```
+
+Omit the visual's URDF `<material>` to use the DAE scene's material bindings. The converter applies node transforms, units and the up axis, then writes binary STL parts grouped by diffuse color and named URDF materials. Repeated instances share files and each counts toward the triangle budget. Use triangles or convex polylists and opaque diffuse RGBA. The output is opaque. Separate transparency, lighting, texture maps, skins and animation are not reproduced. Explicit URDF materials keep the existing DAE panel path (a single untransformed, UV-mapped panel in metres with Z up).
 
 For example, replace the paths below with your own package and model names. A Xacro with a Gazebo `VelocityControl` system and a `/cart/cmd_vel` topic should produce an omnidirectional profile using that topic.
 
