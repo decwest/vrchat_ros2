@@ -43,6 +43,16 @@ For static COLLADA meshes with embedded colors, install the optional reader in t
 
 Omit the visual's URDF `<material>` to use the DAE scene's material bindings. The converter applies node transforms, units and the up axis, then writes binary STL parts grouped by diffuse color and named URDF materials. Repeated instances share files and each counts toward the triangle budget. Use triangles or convex polylists and opaque diffuse RGBA. The output is opaque. Separate transparency, lighting, texture maps, skins and animation are not reproduced. Explicit URDF materials keep the existing DAE panel path (a single untransformed, UV-mapped panel in metres with Z up).
 
+**Which frame defines up?** For DAE visuals with embedded colors, the default `--dae-axis asset` converts the file's `up_axis` to ROS Z up. Some exporters already put that rotation in URDF joint or visual origins. Applying it again can turn individual parts sideways while their joints remain in the right places. If the exporter does this, use `--dae-axis urdf` to keep the mesh in its link frame. Both modes preserve scene node transforms, units, URDF origins and mesh scale. No source files are rewritten.
+
+For a mixed package, keep the default and override only the affected meshes by their exact URDF filename. Repeat the option for each URI. All instances of one URI use the same mode.
+
+```powershell
+& $py tools/prepare_robot.py ../cart_description/urdf/cart.urdf ../cart-checked --name cart --menu Cart --drive omni --dae-axis-override package://cart_description/meshes/frame.dae=urdf
+```
+
+The reverse also works: set `--dae-axis urdf` and use `=asset` for exceptions. Check the reported mesh counts and preview the generated URDF from the front and side before building. These options leave STL and explicitly textured DAE panels unchanged.
+
 For example, replace the paths below with your own package and model names. A Xacro with a Gazebo `VelocityControl` system and a `/cart/cmd_vel` topic should produce an omnidirectional profile using that topic.
 
 ```powershell

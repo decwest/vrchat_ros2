@@ -107,7 +107,8 @@ def allocate(counts, uses, budget):
 
 
 def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
-            lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=(), base_height=None):
+            lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=(), base_height=None,
+            dae_axis="asset", dae_axis_override=()):
     file = file.resolve()
     package = file.parent.parent
     if file.parent.name != "urdf" or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
@@ -131,7 +132,8 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
     configure(robot, menu, drive, lidar, rgbd, pose)
     from dae_materials import expand_colors
     with tempfile.TemporaryDirectory() as scratch:
-        generated = expand_colors(robot, package, Path(scratch), asset_path)
+        generated = expand_colors(robot, package, Path(scratch), asset_path,
+                                  dae_axis, dae_axis_override)
         return write_assets(robot, package, dest, output, name, budget, generated)
 
 
@@ -213,6 +215,11 @@ if __name__ == "__main__":
     parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
     parser.add_argument("--base-height", type=float, metavar="METRES",
                         help="Signed Z of a base_link root above the generated base_footprint (default 0)")
+    parser.add_argument("--dae-axis", choices=("asset", "urdf"), default="asset",
+                        help="Embedded DAE colors: apply up_axis (asset, default) or keep link-local "
+                             "coordinates when URDF already handles orientation (urdf)")
+    parser.add_argument("--dae-axis-override", action="append", default=[], metavar="URI=MODE",
+                        help="Override --dae-axis for a package:// mesh (repeatable)")
     parser.add_argument("--budget", type=int, default=30000)
     parser.add_argument("--joint", action="append", default=[], metavar="NAME:=VALUE",
                         help="Freeze all joints, specifying radians or metres (repeatable, rest zero)")
