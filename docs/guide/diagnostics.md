@@ -1,6 +1,6 @@
 # Setup diagnostics
 
-Run the checks with the Windows Python environment from the [Burger guide](quickstart.md). The doctor uses the Python standard library. It does not install software, change the project or send motion commands.
+Choose the [requirements for your workflow](requirements.md) first. Run the checks with the Windows Python environment from the [Burger guide](quickstart.md). The doctor uses the Python standard library. It does not install software, change the project or send motion commands.
 
 ```powershell
 & $py tools/doctor.py

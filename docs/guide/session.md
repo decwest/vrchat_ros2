@@ -4,7 +4,7 @@ Start from [a local test avatar](quickstart.md) that you can already drive. Rele
 
 ## Start paused
 
-Use Docker Desktop with Linux containers and WSL 2. From the repository root, build the Lyrical image once.
+Use Docker Desktop with Linux containers and WSL 2. If you use the Docker CLI from WSL, [check which engine it uses](requirements.md#check-the-engine). Build the Lyrical image once from the repository root. Use Windows PowerShell for the launcher.
 
 ```powershell
 docker build -t vrchat-ros2:desktop .

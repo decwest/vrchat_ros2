@@ -8,6 +8,19 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 *Screenshot from [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).* This project is independent of VRChat Inc. and the world creators.
 
+## Requirements
+
+**Build a local avatar on Windows** with Unity **2022.3.22f1**, VRChat SDK Base and Avatars (tested with **3.10.7**) and the Unity package in this repository. We recommend VRChat Creator Companion and Unity Hub. The [Burger quickstart](docs/guide/quickstart.md) uses Git, internet access, the SDK sample avatar and Python 3.12 with NumPy, PyMeshLab and Xacro.
+
+| After the build | Runtime requirements |
+|---|---|
+| Standalone drive | PC VRChat and the built Hybrid avatar. You can close Unity. No Python, ROS 2, Docker or headset is needed. |
+| ROS 2 control and OSC LiDAR | PC VRChat with OSC, Windows Python, the prepared URDF and Docker Desktop with WSL 2 and Linux containers. ROS 2 runs inside the image. |
+| Shader pose and RGB-D | Add VRChat Spout Stream and Windows SpoutGL. RGB-D also uses NumPy. |
+| RViz2 | Add WSLg, Docker Desktop integration for the default WSL distribution and the RViz2 image. |
+
+You can build and inspect containers from the WSL Docker CLI when it shares the Desktop engine. The launcher still uses the Windows CLI. A separate Docker Engine inside WSL is unverified for live VRChat sessions. See [Requirements and Docker options](docs/guide/requirements.md) for versions and an engine check.
+
 ## Set up with an AI agent
 
 Paste this into a coding agent that can run commands on your Windows PC. The [setup skill](.agents/skills/vrchat-ros2-setup/SKILL.md) is included in the repository. No separate skill installation is required to read it.

@@ -2,11 +2,11 @@
 
 **Goal** — Drive a local test robot from the Expressions menu. This path requires no ROS installation, Spout stream, avatar upload or world modifications.
 
-For assisted setup, copy the [AI setup prompt](https://github.com/decwest/vrchat_ros2#set-up-with-an-ai-agent) into a coding agent on your Windows PC. You can also run [setup diagnostics](diagnostics.md) at any stage.
+For assisted setup, copy the [AI setup prompt](https://github.com/decwest/vrchat_ros2#user-content-set-up-with-an-ai-agent) into a coding agent on your Windows PC. You can also run [setup diagnostics](diagnostics.md) at any stage.
 
 ## Prepare the PC
 
-Use Windows, PC VRChat, Git, Python 3.12 and an avatar project managed by VRChat Creator Companion. The tested editor and Avatars SDK combination is Unity 2022.3.22f1 and SDK 3.10.7. You can start from a new **Avatars** project in Creator Companion. The SDK includes a sample avatar. If you prefer your own avatar, work in a project copy and leave one free slot in its root Expressions menu.
+Check the [build requirements](requirements.md#build-the-avatar) first. These PowerShell instructions use Git, Windows Python 3.12 and PC VRChat. You can start from a new **Avatars** project in Creator Companion. The SDK includes a sample avatar. If you prefer your own avatar, work in a project copy and leave one free slot in its root Expressions menu.
 
 Check that `python --version` prints Python 3.12. If it opens the Microsoft Store or prints only `Python`, replace `python` in the environment creation command with `py -3.12` or the full path to your Python 3.12 executable.
 
