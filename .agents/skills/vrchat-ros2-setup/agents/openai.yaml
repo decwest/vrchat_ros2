@@ -1,4 +1,4 @@
 interface:
   display_name: "Set up vrchat_ros2"
   short_description: "Build and verify a local VRChat robot on Windows"
-  default_prompt: "Use $vrchat-ros2-setup to prepare a local TurtleBot3 Burger test in PC VRChat."
+  default_prompt: "Use $vrchat-ros2-setup to prepare a local PR2 test in PC VRChat."

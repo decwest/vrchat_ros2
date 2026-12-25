@@ -13,15 +13,14 @@ vrchat_ros2
 
 **Documentation** |release| · PC VRChat · ROS 2 Lyrical, Jazzy and Humble
 
-Check the :doc:`build and runtime requirements <guide/requirements>` for your setup.
-Start with :doc:`TurtleBot3 Burger <guide/quickstart>` for a first drive.
-Choose :doc:`PR2 <guide/robots>` for a head-mounted RGB-D camera and a base laser, then :doc:`view the point cloud in RViz2 <guide/sensors>`.
-To adapt your own robot, start with the :doc:`plugin catalog <guide/catalog>`.
+Start with :doc:`guide/ai-setup` or follow the :doc:`PR2 quickstart <guide/quickstart>` yourself.
+The :doc:`guide/robots` also covers PR2 sensors, TurtleBot3 Burger and your own model.
 
 .. toctree::
    :caption: Getting started
    :maxdepth: 1
 
+   guide/ai-setup
    guide/requirements
    guide/quickstart
    guide/diagnostics

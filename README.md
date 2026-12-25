@@ -8,9 +8,25 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 *Screenshot from [【公式】仮想空間＜ツクヨミ＞【超かぐや姫！】](https://vrchat.com/home/world/wrld_2dfd7562-8127-4091-856b-f34a2947b22b).* This project is independent of VRChat Inc. and the world creators.
 
+## AI-Assisted Setup
+
+Paste this into a coding agent that can run commands on your Windows PC. The [setup skill](.agents/skills/vrchat-ros2-setup/SKILL.md) is included in the repository. No separate skill installation is required to read it.
+
+```text
+Help me drive PR2 in PC VRChat using https://github.com/decwest/vrchat_ros2.
+Clone the repository and read AGENTS.md and .agents/skills/vrchat-ros2-setup/SKILL.md.
+Check my setup with tools/doctor.py and install the Python dependencies in a new venv.
+Generate PR2 without sensors for the first drive.
+Use a fresh Unity project and the SDK sample avatar. Build and test locally without uploading.
+Preserve existing projects. Guide me through sign-in and the first standalone drive.
+Tell me what you verified and what still needs my input.
+```
+
+Prefer to do it yourself? Follow the steps below. Use [setup diagnostics](docs/guide/diagnostics.md) to check your environment.
+
 ## Requirements
 
-**Build a local avatar on Windows** with Unity **2022.3.22f1**, VRChat SDK Base and Avatars (tested with **3.10.7**) and the Unity package in this repository. We recommend VRChat Creator Companion and Unity Hub. The [Burger quickstart](docs/guide/quickstart.md) uses Git, internet access, the SDK sample avatar and Python 3.12 with NumPy, PyMeshLab and Xacro.
+**Build a local avatar on Windows** with Unity **2022.3.22f1**, VRChat SDK Base and Avatars (tested with **3.10.7**) and the Unity package in this repository. We recommend VRChat Creator Companion and Unity Hub. The [PR2 quickstart](docs/guide/quickstart.md) uses Git, internet access, the SDK sample avatar and Python 3.12 with NumPy, PyMeshLab and Xacro.
 
 | After the build | Runtime requirements |
 |---|---|
@@ -21,33 +37,18 @@ Bring a mobile robot into an existing VRChat world and drive it with ROS 2. A Un
 
 You can build and inspect containers from the WSL Docker CLI when it shares the Desktop engine. The launcher still uses the Windows CLI. A separate Docker Engine inside WSL is unverified for live VRChat sessions. See [Requirements and Docker options](docs/guide/requirements.md) for versions and an engine check.
 
-## Set up with an AI agent
-
-Paste this into a coding agent that can run commands on your Windows PC. The [setup skill](.agents/skills/vrchat-ros2-setup/SKILL.md) is included in the repository. No separate skill installation is required to read it.
-
-```text
-Help me drive TurtleBot3 Burger in PC VRChat using https://github.com/decwest/vrchat_ros2.
-Clone the repository and read AGENTS.md and .agents/skills/vrchat-ros2-setup/SKILL.md.
-Check my setup with tools/doctor.py and install the Python dependencies in a new venv.
-Use a fresh Unity project and the SDK sample avatar. Build and test locally without uploading.
-Preserve existing projects. Guide me through sign-in and the first standalone drive.
-Tell me what you verified and what still needs my input.
-```
-
-Prefer to do it yourself? Follow the steps below. Use [setup diagnostics](docs/guide/diagnostics.md) to check your environment.
-
 ## Start here
 
-1. [Drive TurtleBot3 Burger](docs/guide/quickstart.md) in a local SDK test avatar. No avatar upload or external controller is required for the first drive.
+1. [Drive PR2](docs/guide/quickstart.md) in a local SDK test avatar. No avatar upload or external controller is required for the first drive.
 2. [Connect ROS 2](docs/guide/session.md) with Docker Desktop and WSL 2. Start paused, check the connection, then send a short velocity command.
-3. [Add sensors to PR2](docs/guide/robots.md) and [view the point cloud in RViz2](docs/guide/sensors.md#rviz2). [Select which players to observe](docs/guide/visibility.md) when building the avatar.
+3. [Add sensors to PR2](docs/guide/robots.md#pr2) and [view the point cloud in RViz2](docs/guide/sensors.md#rviz2). [Select which players to observe](docs/guide/visibility.md) when building the avatar.
 
 Have a Gazebo model? [Prepare your own URDF or Xacro](docs/guide/robots.md#your-own-robot) and check the [supported plugins](docs/guide/catalog.md) before importing it into Unity.
 
 | Robot | Motion | Example |
 |---|---|---|
-| TurtleBot3 Burger | Differential | [First drive](docs/guide/quickstart.md) |
-| PR2 | Omnidirectional, fixed arms | [Base laser and RGB-D](docs/guide/robots.md#pr2) |
+| PR2 | Omnidirectional, fixed arms | [First drive](docs/guide/quickstart.md) · [Add sensors](docs/guide/robots.md#pr2) |
+| TurtleBot3 Burger | Differential | [Build with LiDAR](docs/guide/robots.md#turtlebot3-burger) |
 
 ## Documentation
 

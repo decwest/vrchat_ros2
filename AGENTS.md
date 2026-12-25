@@ -4,9 +4,9 @@ Use the repository root as the working directory. Keep generated models, Unity p
 
 ## Installation
 
-For a first local drive read [.agents/skills/vrchat-ros2-setup/SKILL.md](.agents/skills/vrchat-ros2-setup/SKILL.md) even if your client does not discover skills. Follow [the quickstart](docs/guide/quickstart.md) for the tested versions and commands. Inspect the actual host with [doctor](docs/guide/diagnostics.md). Report which stages you verified. Local SDK tests require no avatar upload.
+Use sensor-free PR2 for a first local drive unless the user chooses another model. Read [.agents/skills/vrchat-ros2-setup/SKILL.md](.agents/skills/vrchat-ros2-setup/SKILL.md) even if your client does not discover skills. Follow [the quickstart](docs/guide/quickstart.md) for the tested versions and commands. Inspect the actual host with [doctor](docs/guide/diagnostics.md). Report which stages you verified. Local SDK tests require no avatar upload.
 
-For a user's own model read [robot examples](docs/guide/robots.md) and the [plugin catalog](docs/guide/catalog.md). Only expand trusted Xacro. Import the same generated URDF in Unity and ROS. Keep robot-specific models out of commits.
+For a user's own model read [robot catalog](docs/guide/robots.md) and the [plugin catalog](docs/guide/catalog.md). Only expand trusted Xacro. Import the same generated URDF in Unity and ROS. Keep robot-specific models out of commits.
 
 ## Runtime
 

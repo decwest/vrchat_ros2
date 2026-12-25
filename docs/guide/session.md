@@ -10,13 +10,13 @@ Use Docker Desktop with Linux containers and WSL 2. If you use the Docker CLI fr
 docker build -t vrchat-ros2:desktop .
 ```
 
-In PC VRChat, wear your Hybrid avatar, enable OSC in the VRChat action menu and stand still. For a pose or RGB-D build, enable **Spout Stream** on the stream camera and include your avatar in the camera view. The lens can be hidden. Burger with only a laser needs no Spout receiver.
+In PC VRChat, wear your Hybrid avatar, enable OSC in the VRChat action menu and stand still. For a pose or RGB-D build, enable **Spout Stream** on the stream camera and include your avatar in the camera view. The lens can be hidden. The first PR2 build needs no Spout receiver.
 
-If you reopened PowerShell, restore the paths first. For Burger, run these commands from the repository root before starting the launcher.
+If you reopened PowerShell, restore the paths from the repository root. The following paths are for the first PR2 build. For other builds, use the matching `$model` from the [Robot Catalog](robots.md).
 
 ```powershell
-$py = "../burger-env/Scripts/python.exe"
-$model = "../robots-lite/turtlebot3_description/urdf/turtlebot3_burger.urdf"
+$py = "../vrchat-env/Scripts/python.exe"
+$model = "../pr2-demo/pr2_description/urdf/pr2.urdf"
 ```
 
 Use the same URDF you imported into Unity. In the [first drive](quickstart.md) PowerShell session, run the following command and leave it open.
@@ -35,7 +35,7 @@ Open another PowerShell window.
 docker exec -it vrchat-ros2 bash
 ```
 
-Run these commands inside the container. This example assumes Burger with open space ahead and no other publisher on `/cmd_vel`.
+Run these commands inside the container. This example assumes PR2 with open space ahead and no other publisher on `/cmd_vel`.
 
 ```bash
 source /ws/install/setup.bash

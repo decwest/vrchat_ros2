@@ -1,10 +1,10 @@
-# Robot examples
+# Robot Catalog
 
-Use the [first drive environment](quickstart.md) and run each example from the repository root. Only expand Xacro from sources you trust. Keep generated meshes alongside the URDF and select a fresh output directory for each build.
+Use the [first drive environment](quickstart.md#prepare-the-pc) and run each example from the repository root. Only expand Xacro from sources you trust. Keep generated meshes alongside the URDF and select a fresh output directory for each build.
 
 ## PR2
 
-The conversion fixes the arms in a transport pose. The base can translate sideways. Install the Windows Spout receiver to use the head camera.
+Start with the [sensor-free PR2](quickstart.md). To add the base laser and head camera, generate a second model and rebuild the avatar.
 
 ```powershell
 & $py -m pip install SpoutGL==0.1.2
@@ -14,6 +14,18 @@ $model = "../pr2-sensors/pr2_description/urdf/pr2.urdf"
 ```
 
 Build the Hybrid avatar using this URDF. Enable OSC and Spout, then [start the session](session.md). Check `/base_scan` and `/vrchat/camera/points`. To see the colored point cloud, follow the [RViz2 setup](sensors.md#rviz2). To include participants, choose [visibility targets](visibility.md) before building.
+
+## TurtleBot3 Burger
+
+For a differential-drive robot with a planar laser, run the following commands. No Spout stream is needed.
+
+```powershell
+& $py samples/turtlebot3_burger.py ../robots-lite --lidar
+$model = "../robots-lite/turtlebot3_description/urdf/turtlebot3_burger.urdf"
+& $py tools/bringup.py $model --dry-run
+```
+
+Follow the [Unity build steps](quickstart.md#build-a-local-avatar) with the Burger URDF. In **Expressions → Burger**, setup is the fifth item. Burger has no sideways controls.
 
 ## Your own robot
 
