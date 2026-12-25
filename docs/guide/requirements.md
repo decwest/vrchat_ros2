@@ -13,7 +13,7 @@ These tools prepare the model and build a local test avatar. Close Unity after t
 | [Unity Editor 2022.3.22f1](https://creators.vrchat.com/sdk/upgrade/current-unity-version/) | Use the VRChat-supported editor with the Windows PC build target. Check the project version before opening it. |
 | VRChat SDK Base and Avatars | Tested together at **3.10.7**. Use matching packages managed by Creator Companion. Sign in to the SDK for Build & Test. |
 | Avatar and local Unity package | Use the SDK Robot Avatar PC sample or your own avatar with a free root Expressions menu slot. Add `unity/VRChatROS2/package.json` from disk. |
-| Windows Python and pip | Tested with **Python 3.12**, NumPy, `pymeshlab==2025.7.post1` for mesh reduction and `xacro==2.2.0` for Xacro expansion. Use the [first drive commands](quickstart.md) in an isolated environment. |
+| Windows Python and pip | Tested with **Python 3.12**, NumPy, `pymeshlab==2025.7.post1` for mesh reduction and `xacro==2.2.0` for Xacro expansion. Embedded COLLADA diffuse colors optionally require `pycollada==0.9.3`. Use the [first drive commands](quickstart.md) in an isolated environment. |
 
 The tested versions are a reproducible starting point. We have not established minimum versions for the SDK or Python packages. The optional Contact position probe uses SDK Base 3.10.6 or newer. The standard PR2 build does not need that probe.
 
