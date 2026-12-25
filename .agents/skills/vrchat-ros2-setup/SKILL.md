@@ -11,6 +11,7 @@ Work from the vrchat_ros2 checkout root. Resolve the paths below there. If the u
 
 - Read `docs/guide/quickstart.md`. The first target is standalone Burger. ROS 2, Docker, Spout and a headset are optional.
 - Verify the interpreter by running it. A WindowsApps alias can be a stub. Try `py -3.12`, a configured Python or an existing Python 3.12 installation with venv support. Use an isolated venv and the exact pip command from the guide.
+- If a separate Python installation is needed, keep it in scratch. For `uv python install`, check local help for both `--no-bin` and `--no-registry`. Use both with a trial-local install directory. The first flag alone can still register the interpreter in Windows.
 - Run `& $py tools/doctor.py --json` with that interpreter. Address missing dependencies. A warning can mean a nonstandard installation path. Check the actual location before installing anything. See `docs/guide/diagnostics.md`.
 - Generate the Burger with `--lidar` and run the guide's dry run. Expect differential drive, a scan topic and Spout off. A dry run does not build an avatar or observe movement.
 
@@ -28,7 +29,9 @@ Use the guide's interactive steps or the optional batch helper for a fresh SDK s
 -batchmode -projectPath "<project>" -buildTarget Win64 -executeMethod BurgerSetup.Run -burgerUrdf "<model>" -buildLocalBurger -logFile "<log>"
 ```
 
-Omit `-buildLocalBurger` for scene verification only. Omit `-quit` because the SDK build is asynchronous. The helper saves Assets/VRChatROS2Burger.unity and exits. Verify exit code zero and the log marker `BurgerSetup local Build & Test completed` for a local build. For a transient Bee pipe failure after scene verification, let that editor exit and retry with `-resumeBurger` only for the same saved scene and model. Never terminate unrelated editors. For a missing SDK sample or login, use the interactive guide. Keep logs local and redact account details.
+Omit `-buildLocalBurger` for scene verification only. Omit `-quit` because the SDK build is asynchronous. The helper saves Assets/VRChatROS2Burger.unity and exits. Verify exit code zero and the log marker `BurgerSetup local Build & Test completed` for a local build.
+
+For a busy pipe after scene verification, wait for both the editor and its Bee worker to exit. Check the worker PID if the log says `More than one copy of bee_backend`. Retry with a fresh log and add `-resumeBurger` to the original command only for the same saved scene and model. Never delete locks or stop unrelated editors. If a clean restart still fails, report the last error and use the interactive path. For a missing SDK sample or login, use the interactive guide. Keep logs local and redact account details.
 
 ## Confirm the result
 
