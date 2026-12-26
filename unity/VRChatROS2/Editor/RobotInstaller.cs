@@ -203,7 +203,7 @@ namespace Decwest.VRChatROS2
                     fx.Parameter(prefix + "_Ratio", false);
                 }
                 if (measurePose || camera)
-                    PoseProbe.Install(body, origin, fx, folder, spec, spout);
+                    PoseProbe.Install(body, origin, fx, folder, spec, spout, extent);
                 if (pilot)
                 {
                     clone.name = original.name + " (ROS 2 " + label + (hybrid ? " Hybrid)" : " Pilot)");

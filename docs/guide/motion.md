@@ -56,3 +56,16 @@ The source element and CLI must agree if both are present. The prepared `<vrchat
 Velocity control rejects a step that would leave the square and stops at the last valid pose. Command motion back inside to resume. Managed sessions report `workspace_extent_m` and `workspace_limited` on `/diagnostics`. A blocked translation stays flagged until translation succeeds or the session resets. Standalone uses 1 cm increments. PC Pilot rejects a whole menu move if its endpoint would exceed the limit.
 
 Long ranges are experimental. With default [VRChat float synchronization](https://creators.vrchat.com/avatars/animator-parameters/), observers receive roughly one position step per 1/127 of the half-width (about 79 cm at ±100 m). The local OSC input has higher precision. Check remote motion, visibility and pose feedback separately. The optional legacy Contact probe remains calibrated for the original workspace.
+
+### Looking away from the robot
+
+The pose and RGB-D panels use screen-space shaders. Unity still tests their
+mesh bounds against the viewing camera before running those shaders. The
+installer expands the horizontal half-width of both panels to the distance
+from the origin to a workspace corner plus 12 m. The vertical half-height
+remains 12 m. Rebuild older avatars to apply this change. It does not extend
+the range of the depth camera or LiDAR.
+
+Stay near the lock point during long runs. Moving far away from the lock
+point, changing elevation, hiding the avatar or turning off Spout can still
+interrupt feedback. Treat missing data as unknown.

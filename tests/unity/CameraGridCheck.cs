@@ -85,6 +85,17 @@ public static class CameraGridCheck
             }
             bool handheld = rig.Find("VRCROS_CameraGrid").GetComponent<MeshRenderer>()
                 .sharedMaterial.GetFloat("_Handheld") > .5f;
+            // Optional long-range regression: the viewer faces away from the robot
+            // while both onboard cameras stay pointed at their calibration target.
+            var args = Environment.GetCommandLineArgs();
+            if (args.Contains("-viewExtent"))
+            {
+                float extent = float.Parse(Argument("-viewExtent"), System.Globalization.CultureInfo.InvariantCulture);
+                if (!(extent > 0 && extent <= 200)) throw new ArgumentException("Invalid -viewExtent");
+                viewer.transform.position = new Vector3(0, 1.6f, extent * Mathf.Sqrt(2));
+                wall.position = Vector3.forward * 2.01f;
+                marker.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            }
             foreach (int mode in new[] { 0, 1, 2, 3 })
             {
                 Shader.SetGlobalFloat("_VRChatCameraMode", mode);
@@ -97,9 +108,12 @@ public static class CameraGridCheck
                         if (copy.GetPixel(x, screenH - 1 - y).g > .5f) return true;
                     return false;
                 }
-                if (Visible(8, 8, 128, 32) != expected || Visible(8 + w / 3, 160, w * 2 / 3, h) != expected)
-                    throw new Exception("Unexpected marker or camera visibility in mode " + mode);
+                bool poseVisible = Visible(8, 8, 128, 32);
+                bool cameraVisible = Visible(8 + w / 3, 160, w * 2 / 3, h);
+                if (poseVisible != expected || cameraVisible != expected)
+                    throw new Exception($"Mode {mode}: expected {expected}, pose={poseVisible}, camera={cameraVisible}");
             }
+            viewer.transform.position = Vector3.zero;
             Debug.Log("CAMERA visibility passed, handheld=" + handheld);
             Shader.SetGlobalFloat("_VRChatCameraMode", handheld ? 2 : 0);
             foreach (var mm in new[] { 0, 500, 1000, 1235, 2000, 4000, 7500 })

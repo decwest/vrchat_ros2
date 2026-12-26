@@ -29,3 +29,32 @@ jumps after both fresh and late joins. Track culling separately. Prioritize
 continuous ROS odometry, repeatable placement and recovery at 100 m, then
 remote smoothness, parameter cost and standalone support. Extend to 200 m
 after the 100 m case is stable.
+
+## Off-screen sensor regression
+
+Run the Unity batch test `CameraGridCheck.Run` on a generated Spout scene
+with `-cameraScene Assets/YourScene.unity -cameraOutput <fresh-directory>
+-viewExtent 100` for a 100 m half-width. Use a graphics device. The viewer
+faces away from the robot at the origin-to-corner distance. Check both
+panels in camera modes 1 and 2 and their absence in modes 0 and 3.
+
+In a private instance, leave the operator at the lock point. Stop at 100 m,
+look away for 10 seconds, then face the robot again. Record operator
+confirmation separately from sensor timestamps. Verify the pose, RGB,
+depth and cloud streams through the turn and the return trip. A steady
+message rate alone cannot rule out a frozen image. Check for changing depth
+or point counts as the robot moves. Report OSC scan hits separately.
+
+### PR2 local trial (100 m half-width)
+
+In Unity, the original 24 m box lost both panels in mode 1 with the viewer
+141.4 m away and facing away. Workspace-sized bounds passed all four modes.
+In a separate VRChat Build & Test run at up to 0.5 m/s, the relative shader
+position reached 99.998 m and returned to 0.002 m. These are offsets from
+the initial sample, not independently surveyed distances. Across 536.8 s
+including stops and a short warm-up, 15,876 RGB/depth/cloud sets shared
+timestamps. The longest observed callback gap was 61 ms across the four
+pose and camera topics. The 60.85 s turnaround window yielded 1,801 sets.
+Viewer orientation was not instrumented. LiDAR returned 3,198 messages
+but was stale at the finish. This run does not establish continuous LiDAR
+coverage or visibility for other clients.

@@ -12,20 +12,23 @@ namespace Decwest.VRChatROS2
     internal static class PoseProbe
     {
         public static void Install(Transform body, Transform origin, RobotFx fx, string folder, Urdf.CameraSpec spec,
-            bool spout)
+            bool spout, float extent)
         {
             var shader = Shader.Find("VRChatROS2/PoseGrid");
             if (shader == null || ShaderUtil.ShaderHasError(shader))
                 throw new System.InvalidOperationException("PoseGrid shader unavailable.");
 
             var grid = Urdf.Child(body, "VRCROS_PoseGrid");
+            // Both probes draw in screen space, but Unity culls their mesh in world space
+            // before running either vertex shader. Cover the workspace diagonal at any yaw
+            // plus the original 12 m allowance for the viewer and camera mount.
+            float radius = Mathf.Sqrt(2f) * extent + 12f;
             var mesh = new Mesh {
                 name = "PoseGrid",
                 vertices = new[] { Vector3.zero, Vector3.right, Vector3.up, Vector3.right + Vector3.up },
                 uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one },
                 triangles = new[] { 0, 2, 1, 2, 3, 1 },
-                // Keep the screen-space marker visible as the user looks away.
-                bounds = new Bounds(Vector3.zero, Vector3.one * 24)
+                bounds = new Bounds(Vector3.zero, new Vector3(2 * radius, 24f, 2 * radius))
             };
             var material = new Material(shader);
             material.SetFloat("_Handheld", spout ? 1 : 0);
