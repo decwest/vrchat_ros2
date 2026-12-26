@@ -11,7 +11,7 @@ Start paused. Verify pose feedback and a 0.5 m move before long runs.
 | C. Moving origin | Repeat shifts without resetting odometry | Drift and inconsistent anchors |
 | D. World frame | Revisit one world pose from different avatar starts | Placement feasibility and repeatability |
 
-A is implemented. B through D are proposals. D concerns the reference frame
+A is the default. B is opt-in for OSC. C and D are proposals. D concerns the reference frame
 and may use B or C for transport. Measure combinations separately.
 
 Drive at 0.5 m/s, holding for 5 seconds at each reachable checkpoint (5, 10,
@@ -58,3 +58,34 @@ pose and camera topics. The 60.85 s turnaround window yielded 1,801 sets.
 Viewer orientation was not instrumented. LiDAR returned 3,198 messages
 but was stale at the finish. This run does not establish continuous LiDAR
 coverage or visibility for other clients.
+
+## Split position checks
+
+For each normalized horizontal coordinate u, transmit k/127 and
+2(127u - k), where k = round(127u). The FX tree adds the second
+parameter divided by 254 to the first and scales by the workspace extent.
+Both values fit the signed float range. At 100 m half-width, nearest-step
+quantization gives a nominal 3.10 mm step. This assumes the coarse value
+round-trips to the intended network code.
+
+Run `python tests/observer_replay.py` for a deterministic 100 m out-and-back
+comparison at 0.5 m/s. The 10 Hz cadence and nearest rounding are illustrative.
+These are target positions before rendering, not measured network rates.
+
+| Model | Peak error | Largest target change | Unchanged updates |
+| --- | ---: | ---: | ---: |
+| Single | 393.70 mm | 787.40 mm | 3746/4000 |
+| Split, paired | 1.55 mm | 52.70 mm | 0/4000 |
+| Split, fine one tick late | 738.93 mm | 840.10 mm | 1/4000 |
+
+For the generated hybrid scene, run Unity in batch mode with
+`-executeMethod SplitPositionCheck.Run -splitScene Assets/YourScene.unity -extent 100`.
+This exercises the actual FX graph with IsLocal false at every carry point.
+It does not simulate VRChat network delivery.
+
+Before a shared run, verify the bundled OSC input locally at 0.39, 0.40 and
+1.5 m and return to zero. With a second PC client, compare both modes over
+the same route. Watch the first carry at 0.394 m, repeat in reverse, stop
+at 5, 50 and 100 m, then return. Check alignment at landmarks, snapping,
+late joins, and whether the observer sees the robot remain fixed while the
+wearer walks. Record local pose feedback separately from observer reports.

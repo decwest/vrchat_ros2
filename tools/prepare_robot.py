@@ -108,7 +108,7 @@ def allocate(counts, uses, budget):
 
 def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
             lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=(), base_height=None,
-            dae_axis="asset", dae_axis_override=(), workspace_extent=None):
+            dae_axis="asset", dae_axis_override=(), workspace_extent=None, position_sync=None):
     file = file.resolve()
     package = file.parent.parent
     if file.parent.name != "urdf" or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
@@ -129,7 +129,7 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
         from fixed_pose import bake_pose
         bake_pose(robot, joint)
     robot.set("name", name)
-    configure(robot, menu, drive, lidar, rgbd, pose, extent=workspace_extent)
+    configure(robot, menu, drive, lidar, rgbd, pose, extent=workspace_extent, position_sync=position_sync)
     from dae_materials import expand_colors
     with tempfile.TemporaryDirectory() as scratch:
         generated = expand_colors(robot, package, Path(scratch), asset_path,
@@ -213,6 +213,8 @@ if __name__ == "__main__":
     parser.add_argument("--pose", action="store_true", help="Include Spout pose even without RGB-D")
     parser.add_argument("--xacro", dest="expand", action="store_true", help="Expand a trusted Xacro input")
     parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
+    parser.add_argument("--position-sync", choices=("single", "split"),
+                        help="OSC position encoding for remote observers")
     parser.add_argument("--workspace-extent", type=float, metavar="METRES",
                         help="Planar travel from the start on each axis, +/-0.01..200 m (default 5)")
     parser.add_argument("--base-height", type=float, metavar="METRES",

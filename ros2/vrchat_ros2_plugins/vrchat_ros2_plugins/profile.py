@@ -31,6 +31,7 @@ class Profile:
     lidar_targets: str = "world"
     rgbd_targets: str = "world"
     workspace_extent: float = DEFAULT_EXTENT
+    split_position: bool = False
 
 
 def _targets(p, key, enabled):
@@ -79,10 +80,13 @@ def read_profile(robot):
     validate_scan(ttl, minimum, maximum)
     height = p.get("depth_scan_height", "")
     scan_height(height, camera)
+    mode = p.get("position_sync", "single")
+    if mode not in ("single", "split"):
+        raise ValueError("Expected single or split position_sync")
     return Profile(p.get("drive"), command, odom, laser, scan, pose, camera,
                    minimum, maximum, ttl, height, _targets(p, "lidar_targets", laser),
                    _targets(p, "rgbd_targets", camera),
-                   workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)))
+                   workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)), mode == "split")
 
 
 def _visibility(config, p, lidar, rgbd):
@@ -187,7 +191,7 @@ def _camera(robot, link, sensor):
     print(f"RGB-D {original} -> {size}, clip {clip.findtext('near')}..{clip.findtext('far')} m")
 
 
-def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent=None):
+def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent=None, position_sync=None):
     """Replace simulator extensions on an in-memory copy, before mesh simplification."""
     systems = {}
     for plugin in robot.findall("gazebo/plugin"):
@@ -214,13 +218,22 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent
     workspaces = robot.findall("vrchat_workspace")
     if workspaces:
         item = workspaces[0]
-        if (len(workspaces) != 1 or set(item.attrib) != {"extent"} or len(item)
+        if (len(workspaces) != 1 or "extent" not in item.attrib
+                or set(item.attrib) - {"extent", "position_sync"} or len(item)
                 or (item.text or "").strip()):
             raise ValueError("Expected one vrchat_workspace with an extent attribute")
         source = workspace_extent(item.get("extent"))
         if extent is not None and workspace_extent(extent) != source:
             raise ValueError("--workspace-extent conflicts with vrchat_workspace")
         extent = source
+        if "position_sync" in item.attrib:
+            if position_sync is not None and position_sync != item.get("position_sync"):
+                raise ValueError("--position-sync conflicts with vrchat_workspace")
+            position_sync = item.get("position_sync")
+    if position_sync is not None:
+        if position_sync not in ("single", "split"):
+            raise ValueError("Expected single or split position_sync")
+        p.set("position_sync", position_sync)
     if extent is not None:
         p.set("workspace_extent", str(workspace_extent(extent)))
     lidar, rgbd = _selection(robot, p, lidar, rgbd)

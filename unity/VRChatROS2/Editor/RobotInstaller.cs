@@ -137,6 +137,7 @@ namespace Decwest.VRChatROS2
                 string label = "Robot";
                 bool lateral = true;
                 float extent = 5f;
+                bool split = false;
                 Urdf.CameraSpec spec;
                 int lidarTargets = World, rgbdTargets = World;
                 if (castella || syncOnly)
@@ -151,6 +152,10 @@ namespace Decwest.VRChatROS2
                         if (string.IsNullOrWhiteSpace(label) || (drive != "omni" && drive != "differential"))
                             throw new FormatException("Invalid vrchat menu or drive profile.");
                         lateral = drive == "omni";
+                        string sync = (string)profile.Attribute("position_sync") ?? "single";
+                        if (sync != "single" && sync != "split")
+                            throw new FormatException("position_sync must be single or split.");
+                        split = sync == "split";
                         extent = Urdf.Number((string)profile.Attribute("workspace_extent") ?? "5");
                         if (extent < .01f || extent > 200f)
                             throw new FormatException("workspace_extent must be 0.01..200 metres per axis.");
@@ -184,8 +189,8 @@ namespace Decwest.VRChatROS2
                     body = yaw.Find("base_link");
                 }
                 var fx = new RobotFx(clone, folder);
-                fx.Axis(x, "X", hybrid, extent);
-                fx.Axis(z, "Z", hybrid, extent);
+                fx.Axis(x, "X", hybrid, extent, split);
+                fx.Axis(z, "Z", hybrid, extent, split);
                 fx.Axis(yaw, "Yaw", hybrid, extent);
                 fx.Anchor(anchor, hybrid);
                 for (int i = 0; i < rayCount; i++)

@@ -41,6 +41,33 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(profile.workspace_extent, 100.)
             self.assertEqual(profile.scan_max, 5.)
 
+    def test_split_profile(self):
+        r = robot('<vrchat_workspace extent="100" position_sync="split"/>')
+        configure(r, "Demo", "omni")
+        self.assertTrue(read_profile(r).split_position)
+        with self.assertRaises(ValueError):
+            configure(robot('<vrchat_workspace extent="100" position_sync="split"/>'),
+                      "Demo", "omni", position_sync="single")
+        with self.assertRaises(ValueError):
+            read_profile(robot('<vrchat drive="omni" position_sync="invalid"/>'))
+
+    def test_split_bundle(self):
+        for extent in (5, 100, 200):
+            for i in range(-127, 127):
+                for offset in (0, .49999, .5, .50001, 1):
+                    x = max(-extent, min(extent, extent * (i + offset) / 127))
+                    bundle, = pose_packets(x, x, math.pi / 2, extent=extent, split=True)
+                    self.assertEqual(bundle[:16], b"#bundle\0" + (1).to_bytes(8, "big"))
+                    data = dict(messages(bundle))
+                    self.assertIs(data[PREFIX + "Lock"], True)
+                    self.assertEqual(data[PREFIX + "Yaw"], -.5)
+                    for axis, target in (("X", -x), ("Z", x)):
+                        coarse, fine = (data[PREFIX + axis + k] for k in ("", "Fine"))
+                        self.assertLessEqual(max(abs(coarse), abs(fine)), 1)
+                        self.assertAlmostEqual(extent * (coarse + fine / 254), target, places=4)
+                        peer = extent * (round(coarse * 127) + round(fine * 127) / 254) / 127
+                        self.assertLessEqual(abs(peer - target), extent / (2 * 254 * 127) + 1e-6)
+
     def test_invalid(self):
         item = '<vrchat_workspace extent="100"/>'
         for src in [item * 2, item, '<vrchat_workspace/>', '<vrchat_workspace extent="5" extra="x"/>']:

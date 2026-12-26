@@ -57,6 +57,28 @@ Velocity control rejects a step that would leave the square and stops at the las
 
 Long ranges are experimental. With default [VRChat float synchronization](https://creators.vrchat.com/avatars/animator-parameters/), observers receive roughly one position step per 1/127 of the half-width (about 79 cm at ±100 m). The local OSC input has higher precision. Check remote motion, visibility and pose feedback separately. The optional legacy Contact probe remains calibrated for the original workspace.
 
+### Experimental split position for observers
+
+For ROS 2 control, try `--position-sync split` with `samples/pr2.py` or
+`tools/prepare_robot.py`. The equivalent source setting is
+`<vrchat_workspace extent="100" position_sync="split"/>`. The default is
+`single`. Use a fresh output directory, reinstall the avatar, rebuild the
+Docker image and pass the same prepared URDF to bringup and PC Pilot.
+For direct OSC demo and pose trial scripts pass both flags explicitly.
+
+```powershell
+& $py samples/pr2.py ../pr2-split --workspace-extent 100 --position-sync split
+```
+
+Split mode adds two synced floats (16 bits). It changes OSC translation only.
+Standalone and yaw retain their original encoding. Do not mix encodings
+during a session. The receiver combines X and Z with their respective
+fine offsets. Each OSC pose is sent in a single immediate bundle. This
+keeps the values together on the PC, but does not guarantee matching
+interpolation or arrival times on other clients. A mismatched update can
+cause a visible jump. Use the default for shared experiments until you
+verify the split avatar with a second client.
+
 ### Looking away from the robot
 
 The pose and RGB-D panels use screen-space shaders. Unity still tests their

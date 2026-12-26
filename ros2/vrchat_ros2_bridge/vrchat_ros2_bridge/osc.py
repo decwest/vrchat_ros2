@@ -30,7 +30,7 @@ def compensate_yaw(angle):
     return start + weight * step
 
 
-def pose_packets(x, y, yaw, *, compensate=False, extent=EXTENT):
+def pose_packets(x, y, yaw, *, compensate=False, extent=EXTENT, split=False):
     """ROS odom (forward, left, CCW) -> Unity (right, forward, clockwise)."""
     if not all(map(math.isfinite, (x, y, yaw))):
         raise ValueError("non-finite pose")
@@ -41,6 +41,16 @@ def pose_packets(x, y, yaw, *, compensate=False, extent=EXTENT):
     angle = math.atan2(math.sin(yaw), math.cos(yaw))
     if compensate:
         angle = compensate_yaw(angle)
+    if split:
+        # One immediate OSC bundle keeps both halves in the same UDP datagram.
+        parts = []
+        for axis, value in (("X", -y / extent), ("Z", x / extent)):
+            index = round(value * 127)
+            parts.extend((packet(axis, index / 127),
+                          packet(axis + "Fine", 2 * (value * 127 - index))))
+        parts.extend((packet("Yaw", -angle / math.pi), packet("Lock", True)))
+        return (b"#bundle\0" + struct.pack(">Q", 1) +
+                b"".join(struct.pack(">I", len(part)) + part for part in parts),)
     return (packet("X", -y / extent), packet("Z", x / extent),
             packet("Yaw", -angle / math.pi), packet("Lock", True))
 

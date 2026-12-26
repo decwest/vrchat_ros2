@@ -18,6 +18,7 @@ from vrchat_ros2_plugins.scan import ScanBuffer
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--docker", action="store_true", help="use the Docker Desktop host")
+    parser.add_argument("--position-sync", choices=("single", "split"), default="single")
     parser.add_argument("--workspace-extent", type=workspace_extent, default=osc.EXTENT,
                         help="Match the avatar build in metres per axis")
     args = parser.parse_args()
@@ -37,7 +38,8 @@ def main():
             while (elapsed := time.monotonic() - started) < 10:
                 x = max(0, min(1.0, (elapsed - 1) / 5))
                 yaw = max(0, min(math.pi / 2, (elapsed - 6) * math.pi / 4))
-                for data in osc.pose_packets(x, 0, yaw, extent=args.workspace_extent):
+                for data in osc.pose_packets(x, 0, yaw, extent=args.workspace_extent,
+                                             split=args.position_sync == "split"):
                     sock.sendto(data, target)
                 osc.receive(sock, rays, elapsed)
                 if elapsed >= next_log:

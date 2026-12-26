@@ -102,7 +102,7 @@ namespace Decwest.VRChatROS2
             return tree;
         }
 
-        internal void Axis(Transform target, string axis, bool hybrid, float extent)
+        internal void Axis(Transform target, string axis, bool hybrid, float extent, bool split = false)
         {
             string name = "VRCROS_" + axis;
             string path = AnimationUtility.CalculateTransformPath(target, root);
@@ -136,6 +136,37 @@ namespace Decwest.VRChatROS2
                 tree.AddChild(clip, t);
             }
             state.motion = tree;
+            if (split)
+            {
+                // Interpolate both signed floats linearly, including across carries.
+                // The standalone state below continues to use the original clips.
+                string fine = name + "Fine";
+                Parameter(fine, true);
+                var output = AxisCopy(tree, name);
+                var children = output.children;
+                for (int i = 0; i < children.Length; i++)
+                {
+                    var detail = new BlendTree {
+                        name = fine + "_" + i, blendType = BlendTreeType.Simple1D,
+                        blendParameter = fine, useAutomaticThresholds = false
+                    };
+                    AssetDatabase.AddObjectToAsset(detail, fx);
+                    foreach (int sign in new[] { -1, 1 })
+                    {
+                        var clip = UnityEngine.Object.Instantiate((AnimationClip)children[i].motion);
+                        clip.name = detail.name + "_" + sign;
+                        float value = extent * (children[i].threshold + sign / 254f);
+                        Curve(clip, path, typeof(Transform), "m_LocalPosition." + axis.ToLowerInvariant(), value);
+                        AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
+                        detail.AddChild(clip, sign);
+                    }
+                    children[i].motion = detail;
+                    EditorUtility.SetDirty(detail);
+                }
+                output.children = children;
+                EditorUtility.SetDirty(output);
+                state.motion = output;
+            }
             if (hybrid)
             {
                 Parameter(Builtin + axis, true);

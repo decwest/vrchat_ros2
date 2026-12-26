@@ -25,7 +25,8 @@ MENU = PREFIX + 'Pilot_'
 
 
 class Pilot:
-    def __init__(self, now, extent=EXTENT):
+    def __init__(self, now, extent=EXTENT, split=False):
+        self.split = split
         self.drive = VelocityControl(now, extent)
         self.fixed = False
         self.end = now
@@ -103,12 +104,13 @@ class Pilot:
 
     def output(self):
         if self.fixed:
-            return pose_packets(*self.drive.pose, compensate=True, extent=self.drive.extent)
-        return (packet('X', 0.), packet('Z', 0.), packet('Yaw', 0.), packet('Lock', False))
+            return pose_packets(*self.drive.pose, compensate=True, extent=self.drive.extent, split=self.split)
+        fine = (packet('XFine', 0.), packet('ZFine', 0.)) if self.split else ()
+        return (*fine, packet('X', 0.), packet('Z', 0.), packet('Yaw', 0.), packet('Lock', False))
 
 
-def run(rx, tx, target, extent=EXTENT):
-    pilot = Pilot(time.monotonic(), extent)
+def run(rx, tx, target, extent=EXTENT, split=False):
+    pilot = Pilot(time.monotonic(), extent, split)
     print("Pilot ready | Robot menu > 固定・実演 > 固定 | Ctrl+C: release and exit", flush=True)
     release_until = time.monotonic()+.35
     try:
@@ -146,7 +148,8 @@ def main():
     parser.add_argument('--send', type=int, default=9000)
     parser.add_argument('--model', type=Path, help="Prepared avatar URDF for workspace scaling")
     args = parser.parse_args()
-    extent = read_profile(ET.parse(args.model).getroot()).workspace_extent if args.model else EXTENT
+    profile = read_profile(ET.parse(args.model).getroot()) if args.model else None
+    extent = profile.workspace_extent if profile else EXTENT
     print(f"Pilot workspace +/-{extent:g} m per axis")
     if args.listen == args.send:
         parser.error("Use separate ports")
@@ -155,7 +158,7 @@ def main():
         rx.bind(('127.0.0.1', args.listen))
         rx.setblocking(False)
         try:
-            run(rx, tx, ('127.0.0.1', args.send), extent)
+            run(rx, tx, ('127.0.0.1', args.send), extent, bool(profile and profile.split_position))
         except KeyboardInterrupt:
             pass
 

@@ -75,7 +75,8 @@ def run(args):
                               rviz=args.rviz, panel=args.rviz_panel,
                               depth_scan_height=args.depth_scan_height)
     print(f"{model.name} ({profile.drive}), OSC relay 9001 -> 19001, "
-          f"workspace +/-{profile.workspace_extent:g} m per axis, Spout: {args.spout if reader else 'off'}", flush=True)
+          f"workspace +/-{profile.workspace_extent:g} m per axis, "
+          f"position sync: {'split' if profile.split_position else 'single'}, Spout: {args.spout if reader else 'off'}", flush=True)
     if args.dry_run:
         if profile.laser:
             print(f"{profile.scan}: {profile.scan_min}..{profile.scan_max} m, TTL {profile.scan_ttl} s")

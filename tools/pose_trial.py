@@ -130,7 +130,7 @@ def trajectory(t, checkpoints=False):
     return None
 
 
-def record(reader, writer, sock, observe, checkpoints=False, compensate=False, extent=osc.EXTENT):
+def record(reader, writer, sock, observe, checkpoints=False, compensate=False, extent=osc.EXTENT, split=False):
     target = ("127.0.0.1", 9000)
     contacts = Contacts()
     empty = ("", "", "")
@@ -159,7 +159,7 @@ def record(reader, writer, sock, observe, checkpoints=False, compensate=False, e
                 if contacts.changed:
                     raise RuntimeError("Avatar changed. Restart the trial with a new reference.")
                 sent_yaw = osc.compensate_yaw(cmd.yaw) if compensate else cmd.yaw
-                for packet in osc.pose_packets(cmd.x, cmd.y, sent_yaw, extent=extent):
+                for packet in osc.pose_packets(cmd.x, cmd.y, sent_yaw, extent=extent, split=split):
                     sock.sendto(packet, target)
             else:
                 if t >= observe:
@@ -209,6 +209,7 @@ def main():
     modes.add_argument("--checkpoints", action="store_true",
                        help="place the local robot at static test poses including the +/-5 m corners")
     modes.add_argument("--observe", type=float, metavar="SECONDS", help="passive shader-only capture")
+    parser.add_argument("--position-sync", choices=("single", "split"), default="single")
     parser.add_argument("--workspace-extent", type=workspace_extent, default=osc.EXTENT,
                         help="Match the avatar build in metres per axis")
     args = parser.parse_args()
@@ -223,7 +224,8 @@ def main():
         writer = csv.writer(stream)
         if args.drive or args.checkpoints:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                record(reader, writer, sock, 0, args.checkpoints, args.compensate_yaw, args.workspace_extent)
+                record(reader, writer, sock, 0, args.checkpoints, args.compensate_yaw, args.workspace_extent,
+                       args.position_sync == "split")
         else:
             record(reader, writer, None, args.observe)
 

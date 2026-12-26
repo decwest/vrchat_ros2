@@ -36,7 +36,8 @@ def setup(context):
     bridge = "vrchat_ros2_bridge"
     managed = arg("managed") == "true"
     motion = [("cmd_vel", p.command), ("odom", p.odom)]
-    link = {"workspace_extent": p.workspace_extent, "osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
+    link = {"split_position": p.split_position,
+            "workspace_extent": p.workspace_extent, "osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
             "listen_host": arg("listen_host"), "compensate_yaw": True,
             "listen_port": int(arg("listen_port")) if p.laser or managed else 0,
             "enable_scan": bool(p.laser), "scan_frame": p.laser or "laser_link",

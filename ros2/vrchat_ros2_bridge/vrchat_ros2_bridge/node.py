@@ -23,6 +23,7 @@ class AvatarLink:
         if not self.has_parameter("workspace_extent"):
             self.declare_parameter("workspace_extent", EXTENT)
         self.extent = workspace_extent(self.get_parameter("workspace_extent").value)
+        self.split = self.declare_parameter("split_position", False).value
         host = self.declare_parameter("osc_host", "127.0.0.1").value
         port = self.declare_parameter("osc_port", 9000).value
         bind = self.declare_parameter("listen_host", "127.0.0.1").value
@@ -52,7 +53,7 @@ class AvatarLink:
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y**2 + q.z**2))
         try:
             packets = pose_packets(pose.position.x, pose.position.y, yaw, compensate=self.compensate_yaw,
-                                   extent=self.extent)
+                                   extent=self.extent, split=self.split)
             for data in packets:
                 self.sock.sendto(data, self.target)
             self.locked = True
