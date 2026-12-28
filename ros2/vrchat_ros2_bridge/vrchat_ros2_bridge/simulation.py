@@ -210,6 +210,7 @@ class Simulation(AvatarLink, Controller):
 
         values = dict(state=s.state.name, ready=str(not issue), external=str(s.external),
                       last_fault=s.fault, lock_age_s=age(s.lock_at),
+                      position_sync="split" if self.split else "single",
                       workspace_extent_m=str(self.control.extent),
                       workspace_limited=str(self.control.workspace_limited))
         if self.scan_pub is not None:

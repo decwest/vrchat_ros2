@@ -41,6 +41,7 @@ The :doc:`guide/robots` also covers PR2 sensors, TurtleBot3 Burger and your own 
    :maxdepth: 1
 
    guide/experiments
+   guide/observer
    guide/troubleshooting
    guide/credits
    license

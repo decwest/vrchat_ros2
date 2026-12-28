@@ -79,6 +79,8 @@ interpolation or arrival times on other clients. A mismatched update can
 cause a visible jump. Use the default for shared experiments until you
 verify the split avatar with a second client.
 
+Use the [PC observer trial](observer.md) to compare a short drive and longer runs at shared landmarks.
+
 ### Looking away from the robot
 
 The pose and RGB-D panels use screen-space shaders. Unity still tests their
