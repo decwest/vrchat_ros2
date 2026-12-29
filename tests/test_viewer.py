@@ -16,7 +16,7 @@ class Viewer(unittest.TestCase):
         config = configuration(read_profile(robot), True, "/lab/session")
         self.assertEqual(config["Panels"][0]["Service Namespace"], "/lab/session")
         vm = config["Visualization Manager"]
-        self.assertEqual(vm["Global Options"]["Fixed Frame"], "odom")
+        self.assertEqual(vm["Global Options"]["Fixed Frame"], "world")
         topics = [d["Topic"] for d in vm["Displays"] if "Topic" in d]
         self.assertEqual([t["Value"] for t in topics],
                          ["/right/scan", "/front/depth/scan", "/front/points"])
@@ -25,6 +25,7 @@ class Viewer(unittest.TestCase):
     def test_sensor_free(self):
         robot = ET.fromstring('<robot><link name="base_footprint"/><vrchat drive="omni"/></robot>')
         config = configuration(read_profile(robot))
+        self.assertEqual(config["Visualization Manager"]["Global Options"]["Fixed Frame"], "odom")
         self.assertEqual(config["Panels"][0]["Class"], "rviz_common/Displays")
         self.assertEqual([d["Name"] for d in config["Visualization Manager"]["Displays"]],
                          ["Floor", "Robot"])

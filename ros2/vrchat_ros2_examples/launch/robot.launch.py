@@ -54,6 +54,7 @@ def setup(context):
         nodes.append(Node(package=bridge, executable="simulation", name="vrchat_simulation",
                           output="screen", **required,
                           parameters=[link, {"drive": p.drive, "require_pose": p.pose,
+                                             "entity_name": ParameterValue(robot.get("name") or "robot", value_type=str),
                                              "service_namespace": ParameterValue(arg("service_namespace"), value_type=str),
                                              "require_camera": bool(p.camera)}], remappings=remaps))
     else:

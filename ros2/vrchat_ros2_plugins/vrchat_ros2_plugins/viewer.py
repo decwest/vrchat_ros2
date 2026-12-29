@@ -31,7 +31,7 @@ def configuration(profile, panel=False, namespace="/vrchat"):
         return {"Value": topic, "Reliability Policy": "Best Effort",
                 "Durability Policy": "Volatile", "History Policy": "Keep Last", "Depth": 2}
 
-    add("Grid", "Floor", **{"Cell Size": 0.5, "Plane Cell Count": 24})
+    add("Grid", "Floor", **{"Reference Frame": "odom", "Cell Size": 0.5, "Plane Cell Count": 24})
     add("RobotModel", "Robot", **{"Description Source": "Topic", "Description Topic": {
         "Value": "robot_description", "Durability Policy": "Transient Local",
         "Reliability Policy": "Reliable", "Depth": 1}})
@@ -45,7 +45,7 @@ def configuration(profile, panel=False, namespace="/vrchat"):
         add("PointCloud2", "RGB-D", Topic=sensor(profile.camera + "/points"),
             Style="Points", **{"Size (Pixels)": 3, "Color Transformer": "RGB8"})
     return {"Panels": [dock], "Visualization Manager": {
-        "Class": "", "Global Options": {"Fixed Frame": "odom", "Frame Rate": 30},
+        "Class": "", "Global Options": {"Fixed Frame": "world" if profile.pose else "odom", "Frame Rate": 30},
         "Displays": displays,
         "Views": {"Current": {"Class": "rviz_default_plugins/Orbit",
                               "Target Frame": "base_footprint", "Distance": 3.2,

@@ -1,5 +1,6 @@
 """Exercise real ROS services against an in-process Hybrid OSC and Spout peer."""
 import argparse
+import math
 import os
 from pathlib import Path
 import signal
@@ -11,21 +12,47 @@ import time
 import xml.etree.ElementTree as ET
 
 from diagnostic_msgs.msg import DiagnosticArray
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import PoseStamped, TwistStamped
 from nav_msgs.msg import Odometry
 import rclpy
 from sensor_msgs.msg import LaserScan
-from simulation_interfaces.msg import Result, SimulatorFeatures
+from tf2_ros import Buffer, TransformListener
+from simulation_interfaces.msg import EntityCategory, Result, SimulatorFeatures
 from simulation_interfaces.srv import (
+    GetEntities, GetEntitiesStates, GetEntityInfo, GetEntityState,
     GetSimulationState, GetSimulatorFeatures, ResetSimulation, SetSimulationState)
 
 from test_profile import castella
+from vrchat_ros2_bridge.simulation import Simulation
 from vrchat_ros2_bridge.osc import messages, packet, PREFIX
 from vrchat_ros2_plugins.observation import packets, RGB_BYTES, DEPTH_BYTES
 from vrchat_ros2_plugins.pose import Observation, Pose
 from vrchat_ros2_plugins.profile import configure
 
 WORKSPACE = 100.0
+
+
+def check_entity_modes():
+    # No timer is spun here. Only the launch test below sends loopback OSC.
+    node = Simulation()
+    try:
+        entity = node.entity
+        assert SimulatorFeatures.ENTITY_STATE_GETTING not in entity.features()
+        reply = entity.state(GetEntityState.Request(entity="robot"), GetEntityState.Response())
+        assert reply.result.result == Result.RESULT_FEATURE_UNSUPPORTED
+        for i, angle in enumerate((179, -179, -177)):
+            msg = PoseStamped()
+            msg.pose.position.x = float(i * i)
+            msg.pose.orientation.z = math.sin(math.radians(angle) / 2)
+            msg.pose.orientation.w = math.cos(math.radians(angle) / 2)
+            entity.update(msg, (i + 1) * 100_000_000)
+        assert math.isclose(entity.latest.twist.angular.z, math.radians(20))
+        assert math.isclose(entity.latest.acceleration.linear.x, 200.)
+        entity.update(msg, 3_000_000_000)
+        assert entity.latest.twist.linear.x == entity.latest.twist.angular.z == 0.
+        assert entity.latest.acceleration.linear.x == 0.
+    finally:
+        node.close()
 
 
 def exercise(sock, viewer=None):
@@ -42,6 +69,14 @@ def exercise(sock, viewer=None):
     change = n.create_client(SetSimulationState, "/vrchat/set_simulation_state")
     reset = n.create_client(ResetSimulation, "/vrchat/reset_simulation")
     features = n.create_client(GetSimulatorFeatures, "/vrchat/get_simulator_features")
+    listing = n.create_client(GetEntities, "/vrchat/get_entities")
+    batch = n.create_client(GetEntitiesStates, "/vrchat/get_entities_states")
+    info = n.create_client(GetEntityInfo, "/vrchat/get_entity_info")
+    single = n.create_client(GetEntityState, "/vrchat/get_entity_state")
+    query = GetEntityState.Request(entity="demo")
+    buffer = Buffer()
+    listener = TransformListener(buffer, n)
+    origin = 10.
     enabled = frozen = False
     stream = True
     values = {}
@@ -67,7 +102,7 @@ def exercise(sock, viewer=None):
         if enabled and values.get("Lock") and stream:
             tick += 1
             x = 0. if frozen else values["Z"] * WORKSPACE
-            sample = Observation(tick, Pose(10. + x, 3., 0.), .1)
+            sample = Observation(tick, Pose(origin, 3. + x, math.pi / 2), .1)
             for data in packets(sample, rgb, depth):
                 sock.sendto(data, ("127.0.0.1", 19010))
         for _ in range(4):
@@ -109,7 +144,7 @@ def exercise(sock, viewer=None):
     def ready():
         return reports and any(v.key == "ready" and v.value == "True" for v in reports[-1].values)
 
-    until(lambda: all(c.service_is_ready() for c in (state, change, reset, features))
+    until(lambda: all(c.service_is_ready() for c in (state, change, reset, features, listing, batch, info, single))
           and odom and cmd.get_subscription_count() and values.get("OSC"), 30)
     if viewer:
         for topic in ("/front/points", "/front/depth/scan", "/right/scan"):
@@ -123,6 +158,24 @@ def exercise(sock, viewer=None):
     assert not any(name.startswith("/gzserver/") for name, _ in n.get_service_names_and_types())
     f = call(features, GetSimulatorFeatures.Request()).features.features
     assert SimulatorFeatures.SIMULATION_RESET_STATE in f
+    assert SimulatorFeatures.ENTITY_STATE_GETTING in f
+    assert SimulatorFeatures.ENTITY_STATE_SETTING not in f
+    assert call(listing, GetEntities.Request()).entities == ["demo"]
+    names = GetEntities.Request()
+    names.filters.filter = "de.*"
+    assert call(listing, names).entities == ["demo"]
+    names.filters.filter = "["
+    call(listing, names, Result.RESULT_OPERATION_FAILED)
+    names.filters.filter = ""
+    names.filters.categories = [EntityCategory(category=EntityCategory.CATEGORY_HUMAN)]
+    assert not call(listing, names).entities
+    names.filters.tags.tags = ["unsupported"]
+    call(listing, names, Result.RESULT_FEATURE_UNSUPPORTED)
+    robot = call(info, GetEntityInfo.Request(entity="demo")).info
+    assert robot.category.category == EntityCategory.CATEGORY_ROBOT
+    call(single, GetEntityState.Request(entity="missing"), Result.RESULT_NOT_FOUND)
+    call(single, query, Result.RESULT_INCORRECT_STATE)
+    assert not buffer.can_transform("world", "odom", rclpy.time.Time())
     set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
     drive(.25)
     assert odom[-1] == 0
@@ -132,6 +185,16 @@ def exercise(sock, viewer=None):
     set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
     stream = True
     until(ready)
+    def world(frame):
+        return buffer.lookup_transform("world", frame, rclpy.time.Time()).transform
+
+    until(lambda: buffer.can_transform("world", "base_footprint", rclpy.time.Time()))
+    assert abs(world("odom").translation.z - .1) < 1e-6
+    assert abs(world("odom").rotation.z - math.sqrt(.5)) < 1e-6
+    result = call(batch, GetEntitiesStates.Request())
+    assert result.entities == ["demo"] and len(result.states) == 1
+    assert result.states[0].header.frame_id == "world"
+    assert result.states[0].header.stamp.sec > 0
     until(lambda: bool(depth_scans))
     scan = depth_scans[-1]
     assert scan.header.frame_id == "vrchat_depth_scan"
@@ -157,13 +220,21 @@ def exercise(sock, viewer=None):
     assert held > .1 and values["Lock"]
     drive(.3)
     assert odom[-1] == held
+    measured = call(single, query).state
+    assert measured.header.frame_id == "world"
+    assert abs(measured.pose.position.y - (3 + held)) < 1e-5
+    assert abs(world("base_footprint").translation.y - measured.pose.position.y) < 1e-5
+    assert abs(world("base_footprint").translation.x - origin) < 1e-5
+    assert abs(world("odom").translation.y - 3.) < 1e-5
     set_state(1)
     for _ in range(10):
         pump()
     assert odom[-1] == held
     stream = False
-    until(lambda: reports[-1].message == "missing Spout pose")
+    until(lambda: reports[-1].message == "missing world pose")
     assert get() == 2
+    call(single, query, Result.RESULT_INCORRECT_STATE)
+    call(batch, GetEntitiesStates.Request(), Result.RESULT_INCORRECT_STATE)
     stream = True
     until(ready)
     assert get() == 2
@@ -172,6 +243,8 @@ def exercise(sock, viewer=None):
     until(lambda: odom[-1] == 0. and values["Z"] == 0.)
     reports.clear()
     until(ready)
+    assert abs(call(single, query).state.pose.position.y - 3.) < 1e-5
+    assert abs(world("odom").translation.y - 3.) < 1e-5
     frozen = True
     set_state(1)
     drive(1.5)
@@ -180,9 +253,14 @@ def exercise(sock, viewer=None):
     set_state(0)
     until(lambda: not values["Lock"] and not values["OSC"] and odom[-1] == 0.)
     assert get() == 0
+    call(single, query, Result.RESULT_INCORRECT_STATE)
+    origin = -4.
     set_state(2)
     reports.clear()
     until(ready)
+    until(lambda: world("odom").translation.x == origin)
+    assert call(single, query).state.pose.position.x == origin
+    listener.unregister()
     set_state(1)
     echo("External", False)
     until(lambda: not values["Lock"])
@@ -194,7 +272,7 @@ def exercise(sock, viewer=None):
     sock.sendto(b"/avatar/change\0\0,T\0\0", ("127.0.0.1", 19001))
     until(lambda: not values["Lock"])
     assert get() == 0
-    print("PASS: prepare, play, pause, reset, tracking, Spout loss, stop and re-arm")
+    print("PASS: prepare, play, pause, reset, tracking, pose loss, entity services, world TF and re-arm")
     n.destroy_node()
 
 
@@ -215,7 +293,8 @@ if __name__ == "__main__":
         ET.ElementTree(robot).write(path)
         sock.bind(("127.0.0.1", 19000))
         sock.setblocking(False)
-        rclpy.init()
+        rclpy.init(args=["--ros-args", "-p", "listen_port:=0", "-p", "osc_port:=19000"])
+        check_entity_modes()
         launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
                   "model_file:=" + str(path), "osc_port:=19000",
                   "listen_port:=19001", "pose_port:=19010"]

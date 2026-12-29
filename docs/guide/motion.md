@@ -29,7 +29,7 @@ The managed session integrates commanded motion. The `odom_topic` field selects 
 
 ## PosePublisher
 
-Select `--pose` or declare a Gazebo PosePublisher. ROS 2 publishes the measured robot position and yaw as `geometry_msgs/msg/PoseStamped` on `/vrchat/pose`, with `header.frame_id` set to `world`. Unity (X, Y, Z) maps to ROS (Z, −X, Y) in metres. The frame name changed in Phase 9.1. Update consumers and rebuild the ROS image together. Odometry still starts at the anchor in `odom`. No `world` → `odom` transform is broadcast.
+Select `--pose` or declare a Gazebo PosePublisher. ROS 2 publishes the measured robot position and yaw as `geometry_msgs/msg/PoseStamped` on `/vrchat/pose`, with `header.frame_id` set to `world`. Unity (X, Y, Z) maps to ROS (Z, −X, Y) in metres. The frame name changed in Phase 9.1. Update consumers and rebuild the ROS image together. Odometry still starts at the anchor in `odom`. The managed session publishes [world TF and entity state](session.md#world-tf-and-entities) when a fresh anchored observation is available.
 
 To measure pose without a stream camera, prepare a fresh desktop PR2 from the repository root.
 

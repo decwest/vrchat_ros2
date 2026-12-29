@@ -72,3 +72,28 @@ ros2 service list -t | grep /vrchat/
 ```
 
 Run the service query in another sourced terminal. The default namespace exposes `get_simulator_features`, `get_simulation_state`, `set_simulation_state` and `reset_simulation` using `simulation_interfaces`. Pausing controls the robot. The world, participants and sensors continue in real time. Leave `use_sim_time` off.
+
+## World TF and entities
+
+A managed session exposes one robot. Its entity name comes from the prepared URDF's `<robot name="...">`. Discover the name before querying it. These read-only services use the same ROS types and suffixes as the [Gazebo simulation interfaces](https://gazebosim.org/docs/latest/ros2_sim_interfaces/). Change the service prefix to `/vrchat` in a Gazebo client.
+
+```bash
+ros2 service call /vrchat/get_entities simulation_interfaces/srv/GetEntities '{}'
+ros2 service call /vrchat/get_entity_info simulation_interfaces/srv/GetEntityInfo "{entity: 'pr2'}"
+ros2 service call /vrchat/get_entity_state simulation_interfaces/srv/GetEntityState "{entity: 'pr2'}"
+ros2 service call /vrchat/get_entities_states simulation_interfaces/srv/GetEntitiesStates "{filters: {filter: 'pr.*'}}"
+ros2 run tf2_ros tf2_echo world base_footprint
+```
+
+Discovery and robot category metadata work even without sensors. Both list services accept full-name regular expressions (Python syntax) and category filters. Tag and spatial filters are unsupported. The session does not enumerate participants or world objects. It cannot spawn, delete or teleport entities.
+
+With [PosePublisher](motion.md#posepublisher), the first valid observation after the lock echo fixes the origin, including the floor height and heading.
+
+```text
+world → odom → base_footprint → robot links
+```
+
+- **TF** composes the fixed anchor with planar odometry. RViz uses `world` as its fixed frame for pose builds. The floor grid stays in `odom`. Without pose, the TF tree starts at `odom`.
+- **EntityState** returns the latest measured `base_footprint` pose in `world` with the original ROS observation stamp. Motion can lag odometry. Twist and acceleration are finite differences in world axes, sensitive to timing and noise. They start at zero until two and three samples are available, respectively.
+- **Pause** holds the anchor. **Reset** retains it and waits for a fresh observation. **Stop** clears it. The next anchor can be anywhere in the world.
+- **Lost feedback** stops new `world` → `odom` broadcasts. TF buffers may retain older samples, so check timestamps. State queries return `RESULT_INCORRECT_STATE` without a fresh locked pose, `RESULT_FEATURE_UNSUPPORTED` without PosePublisher and `RESULT_NOT_FOUND` for an unknown name. Check `ENTITY_STATE_GETTING` in `get_simulator_features` before requesting state.

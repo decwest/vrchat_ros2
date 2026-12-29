@@ -37,6 +37,7 @@ class Session:
         self.external = False
         self.lock_at = self.pose_at = self.depth_at = -math.inf
         self.origin = self.observed = None
+        self.origin_height = None
         self.mismatch_since = None
         self.center = False
 
@@ -62,13 +63,14 @@ class Session:
         self.state = State.STOPPED
         self.fault = reason
 
-    def observe(self, now, pose):
+    def observe(self, now, pose, height=0.):
         if not self.external or now - self.lock_at > self.timeout:
-            return
-        if not all(map(math.isfinite, pose)):
-            return
+            return False
+        if not all(map(math.isfinite, (*pose, height))):
+            return False
         if self.origin is None:
             self.origin = pose
+            self.origin_height = height
         self.observed = pose.relative_to(self.origin)
         self.pose_at = now
         diff = self.observed.relative_to(self.control.pose)
@@ -77,6 +79,11 @@ class Session:
                 self.mismatch_since = now
         else:
             self.mismatch_since = None
+        return True
+
+    def world_available(self, now):
+        return (self.state != State.STOPPED and self.external and self.origin is not None
+                and now - self.lock_at <= self.timeout and now - self.pose_at <= self.timeout)
 
     def issue(self, now):
         if self.state == State.STOPPED:
@@ -86,7 +93,7 @@ class Session:
         if now - self.lock_at > self.timeout:
             return "missing Lock echo"
         if self.pose_required and now - self.pose_at > self.timeout:
-            return "missing Spout pose"
+            return "missing world pose"
         if self.camera and now - self.depth_at > self.timeout:
             return "missing valid RGB-D"
         if self.mismatch_since is not None and (

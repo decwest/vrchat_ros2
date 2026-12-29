@@ -25,10 +25,26 @@ class Lifecycle(unittest.TestCase):
         self.s.external = True
         self.assertIn("Lock", self.s.play(0))
         self.s.lock_at = 0
-        self.assertIn("Spout", self.s.play(0))
+        self.assertIn("world pose", self.s.play(0))
         self.s.observe(0., Pose(*STOP))
         self.assertIn("RGB-D", self.s.play(0))
         self.assertEqual(self.s.state, State.PAUSED)
+
+    def test_anchor_lifetime(self):
+        self.s.external = True
+        self.s.lock_at = 0.
+        origin = Pose(1., 2., .5)
+        self.assertFalse(self.s.observe(0., origin, math.nan))
+        self.assertTrue(self.s.observe(0., origin, -2.))
+        self.assertTrue(self.s.world_available(.5))
+        self.assertFalse(self.s.world_available(1.1))
+        self.s.reset(.6)
+        self.assertFalse(self.s.world_available(.6))
+        self.s.observe(.7, origin, -1.9)
+        self.assertEqual(self.s.origin_height, -2.)
+        self.s.stop(.8)
+        self.assertFalse(self.s.world_available(.8))
+        self.assertIsNone(self.s.origin_height)
 
     def test_hold_resume_stop(self):
         self.ready()

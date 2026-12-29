@@ -13,6 +13,7 @@ from simulation_interfaces.srv import (
 
 from vrchat_ros2_plugins.lifecycle import Session, State, service_prefix
 from vrchat_ros2_plugins.pose import Pose
+from .entities import RobotEntity
 from .node import AvatarLink
 from .osc import PREFIX, packet, receive
 from .velocity_control import Controller
@@ -39,6 +40,7 @@ class Simulation(AvatarLink, Controller):
         self.create_service(GetSimulationState, self.prefix + "get_simulation_state", self.get_state)
         self.create_service(SetSimulationState, self.prefix + "set_simulation_state", self.set_state)
         self.create_service(ResetSimulation, self.prefix + "reset_simulation", self.reset)
+        self.entity = RobotEntity(self)
         self.last_status = None
         self.since = self.get_clock().now().nanoseconds
         self.arm(time.monotonic())
@@ -50,6 +52,7 @@ class Simulation(AvatarLink, Controller):
             self.get_logger().warning(str(exc), throttle_duration_sec=2.)
 
     def arm(self, now):
+        self.entity.clear()
         self.session.stop(now)
         self.session.pause(now)
         self.since = self.get_clock().now().nanoseconds
@@ -59,6 +62,7 @@ class Simulation(AvatarLink, Controller):
         self.send_flag("OSC", False)
 
     def release(self, now, reason=""):
+        self.entity.clear()
         self.session.stop(now, reason)
         self.rays.clear()
         self.locked = self.in_bounds = False
@@ -96,8 +100,14 @@ class Simulation(AvatarLink, Controller):
     def observe(self, msg):
         if msg.header.frame_id != "world" or not self.fresh(msg):
             return
+        stamp = self.stamp(msg)
         p, q = msg.pose.position, msg.pose.orientation
-        self.session.observe(time.monotonic(), Pose(p.x, p.y, 2 * math.atan2(q.z, q.w)))
+        if (q.x != 0. or q.y != 0. or not math.isclose(math.hypot(q.z, q.w), 1., abs_tol=1e-6)
+                or stamp <= self.entity.stamp):
+            return
+        now = time.monotonic()
+        if self.session.observe(now, Pose(p.x, p.y, 2 * math.atan2(q.z, q.w)), p.z):
+            self.entity.update(msg, stamp)
 
     def depth(self, msg):
         if (not self.fresh(msg) or msg.encoding != "32FC1" or msg.is_bigendian or
@@ -135,6 +145,7 @@ class Simulation(AvatarLink, Controller):
                 self.requested = True
                 self.request_at = now + 1.
             return
+        self.entity.broadcast(odom.header.stamp, now)
         self.on_pose(odom)
         self.publish_scan(now)
 
@@ -142,7 +153,7 @@ class Simulation(AvatarLink, Controller):
         f = SimulatorFeatures
         response.features.features = [f.SIMULATION_STATE_GETTING, f.SIMULATION_STATE_SETTING,
                                       f.SIMULATION_STATE_PAUSE, f.SIMULATION_RESET,
-                                      f.SIMULATION_RESET_STATE]
+                                      f.SIMULATION_RESET_STATE, *self.entity.features()]
         return response
 
     def get_state(self, request, response):
@@ -181,6 +192,7 @@ class Simulation(AvatarLink, Controller):
             response.result.error_message = "Only robot state is simulated"
         else:
             if self.session.state != State.STOPPED:
+                self.entity.clear()
                 self.session.reset(time.monotonic())
                 self.rays.clear()
                 self.since = self.get_clock().now().nanoseconds
