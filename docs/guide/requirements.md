@@ -27,7 +27,8 @@ Start with the first row and add the rows that apply. Keep the generated model p
 |---|---|
 | Standalone | PC VRChat with the built Hybrid avatar selected. Leave the robot's OSC switch off. Unity, Python, Docker and ROS 2 can all be closed. |
 | ROS 2 control and OSC LiDAR | Enable OSC in PC VRChat. Run `tools/bringup.py` with **Windows Python** and the Linux ROS image using [Docker Desktop with WSL 2](#docker-on-windows). The first PR2 build and the LiDAR-only Burger both run without Spout. |
-| Shader pose | Add `SpoutGL==0.1.2` to the Windows environment. Enable **Spout Stream** on the VRChat stream camera with your avatar visible. |
+| Pose without RGB-D | Install `mss` in Windows Python. Use desktop mode with the upper left of the game visible at native resolution. |
+| RGB-D or legacy Spout pose | Add `SpoutGL==0.1.2` to the Windows environment. Enable **Spout Stream** on the VRChat stream camera with your avatar visible. |
 | RGB-D, point cloud and depth scan | Use a camera-enabled avatar, the pose transport above and NumPy on Windows. Follow the [PR2 example](robots.md#pr2). |
 | RViz2 | Add WSLg, a default WSL 2 distribution with Docker Desktop integration and the image built from `Dockerfile.rviz`. See [RViz2 setup](sensors.md#rviz2). |
 
@@ -58,7 +59,7 @@ Both commands should report `linux` and the same engine ID. Context names may di
 
 The launcher normally mounts a Windows URDF path. For RViz2 it converts the package path with `wslpath` and creates the container through WSL for access to the WSLg display socket. In both cases it starts, stops and removes the container with the Windows CLI.
 
-The container sends OSC to [host.docker.internal](https://docs.docker.com/desktop/features/networking/networking-how-tos/) on UDP 9000. The Windows relay receives VRChat feedback on UDP 9001 and sends it to Windows loopback port 19001, mapped to container UDP 9001. The optional Windows Spout reader sends to loopback UDP 9010, mapped to the same container port.
+The container sends OSC to [host.docker.internal](https://docs.docker.com/desktop/features/networking/networking-how-tos/) on UDP 9000. The Windows relay receives VRChat feedback on UDP 9001 and sends it to Windows loopback port 19001, mapped to container UDP 9001. The optional Windows pose or RGB-D reader sends to loopback UDP 9010, mapped to the same container port.
 
 A separate engine inside WSL needs compatible mounts and routes in both directions. The WSL host and Windows host can have different addresses under [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking). Changing the CLI alone does not configure those routes. The [ROS launch entry point](session.md#ros-2-launch-and-services) is available for custom setups that supply their own transport.
 

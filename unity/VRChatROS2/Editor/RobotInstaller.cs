@@ -161,7 +161,11 @@ namespace Decwest.VRChatROS2
                             throw new FormatException("workspace_extent must be 0.01..200 metres per axis.");
                         if (hybrid)
                         {
-                            measurePose = spout = (string)profile.Attribute("pose") == "spout";
+                            var transport = (string)profile.Attribute("pose");
+                            if (transport != null && transport != "desktop" && transport != "spout")
+                                throw new FormatException("Unknown pose transport.");
+                            measurePose = transport != null;
+                            spout = transport == "spout";
                             camera = profile.Attribute("camera") != null;
                             lidarTargets = Targets((string)profile.Attribute("lidar_targets"), profile.Attribute("laser") != null);
                             rgbdTargets = Targets((string)profile.Attribute("rgbd_targets"), camera);
@@ -208,7 +212,7 @@ namespace Decwest.VRChatROS2
                     fx.Parameter(prefix + "_Ratio", false);
                 }
                 if (measurePose || camera)
-                    PoseProbe.Install(body, origin, fx, folder, spec, spout, extent);
+                    PoseProbe.Install(body, origin, fx, folder, spec, spout, extent, hybrid && !spout);
                 if (pilot)
                 {
                     clone.name = original.name + " (ROS 2 " + label + (hybrid ? " Hybrid)" : " Pilot)");

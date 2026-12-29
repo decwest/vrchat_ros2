@@ -12,7 +12,7 @@ namespace Decwest.VRChatROS2
     internal static class PoseProbe
     {
         public static void Install(Transform body, Transform origin, RobotFx fx, string folder, Urdf.CameraSpec spec,
-            bool spout, float extent)
+            bool spout, float extent, bool compact)
         {
             var shader = Shader.Find("VRChatROS2/PoseGrid");
             if (shader == null || ShaderUtil.ShaderHasError(shader))
@@ -31,6 +31,7 @@ namespace Decwest.VRChatROS2
                 bounds = new Bounds(Vector3.zero, new Vector3(2 * radius, 24f, 2 * radius))
             };
             var material = new Material(shader);
+            material.SetFloat("_Compact", compact ? 1 : 0);
             material.SetFloat("_Handheld", spout ? 1 : 0);
             AssetDatabase.CreateAsset(mesh, folder + "/PoseGrid.asset");
             AssetDatabase.CreateAsset(material, folder + "/PoseGrid.mat");

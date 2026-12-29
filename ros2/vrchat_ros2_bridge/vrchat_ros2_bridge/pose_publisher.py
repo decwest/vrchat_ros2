@@ -100,7 +100,7 @@ class PosePublisher(Node):
         sample, rgb, depth = latest
         pose = PoseStamped()
         pose.header.stamp = self.get_clock().now().to_msg()
-        pose.header.frame_id = "vrchat_world"
+        pose.header.frame_id = "world"
         pos, rot = pose.pose.position, pose.pose.orientation
         pos.x, pos.y, pos.z = sample.pose.x, sample.pose.y, sample.height
         rot.z, rot.w = math.sin(sample.pose.yaw / 2), math.cos(sample.pose.yaw / 2)

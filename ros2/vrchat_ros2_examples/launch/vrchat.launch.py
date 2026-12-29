@@ -1,4 +1,4 @@
-"""Launch a managed Hybrid session. A Windows host owns Spout and the VRChat UI."""
+"""Launch a managed Hybrid session. A Windows host owns sensor capture and the VRChat UI."""
 import json
 import os
 from pathlib import Path
@@ -49,8 +49,9 @@ def setup(context):
         if sys.platform == "win32":
             actions.append(ExecuteProcess(
                 cmd=[sys.executable, "-u", str(share / "tools/shader_stream.py"),
-                     "--urdf", str(path), "--spout", arg("spout"), "--publish", str(pose_port)],
-                output="screen", on_exit=[Shutdown(reason="Spout reader exited")]))
+                     "--urdf", str(path), "--publish", str(pose_port),
+                     *([] if profile.desktop_pose else ["--spout", arg("spout")])],
+                output="screen", on_exit=[Shutdown(reason="Sensor reader exited")]))
         else:
             actions.append(LogInfo(msg=f"Expecting Windows shader stream on UDP {pose_port}"))
     # Force the managed path even when a parent launch file declares managed=false.

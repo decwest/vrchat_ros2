@@ -22,7 +22,7 @@ class Desktop(unittest.TestCase):
                                     rviz=False, rviz_panel=False, depth_scan_height=None)
 
     def plan(self, pose, ns="/vrchat"):
-        return bringup.commands(self.model, SimpleNamespace(pose=pose), "test:local",
+        return bringup.commands(self.model, SimpleNamespace(pose=pose, desktop_pose=False), "test:local",
                                 "test", ns, "VRCSender1")
 
     def test_urdf_controls_windows_processes(self):
@@ -44,8 +44,15 @@ class Desktop(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.plan(False, ns)
 
+    def test_desktop_marker(self):
+        create, reader = bringup.commands(self.model, SimpleNamespace(pose=True, desktop_pose=True),
+                                          "demo", "test", "/vrchat", "")
+        self.assertIn("127.0.0.1:9010:9010/udp", create)
+        self.assertIn(str(self.model), reader)
+        self.assertNotIn("--spout", reader)
+
     def test_height_band(self):
-        args = (self.model, SimpleNamespace(pose=True, camera="/camera"), "demo",
+        args = (self.model, SimpleNamespace(pose=True, desktop_pose=False, camera="/camera"), "demo",
                 "test", "/vrchat", "sender")
         create, _ = bringup.commands(*args, depth_scan_height=(.2, .4))
         self.assertIn("depth_scan_height:=0.2,0.4", create)

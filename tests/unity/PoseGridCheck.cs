@@ -16,10 +16,13 @@ public static class PoseGridCheck
         var args = Environment.GetCommandLineArgs();
         int path = Array.IndexOf(args, "-poseScene") + 1;
         if (path == 0 || path == args.Length) throw new ArgumentException("Missing -poseScene");
+        int extentArg = Array.IndexOf(args, "-poseExtent") + 1;
+        float extent = extentArg == 0 ? 5f : float.Parse(args[extentArg], System.Globalization.CultureInfo.InvariantCulture);
         EditorSceneManager.OpenScene(args[path]);
         var source = Object.FindObjectsOfType<MeshRenderer>(true).Single(r => r.name == "VRCROS_PoseGrid");
         if (ShaderUtil.ShaderHasError(source.sharedMaterial.shader)) throw new Exception("PoseGrid shader failed.");
 
+        int cell = source.sharedMaterial.GetFloat("_Compact") > .5f ? 2 : 4;
         // Render only the marker copy on a dedicated layer.
         var marker = Object.Instantiate(source.gameObject);
         marker.layer = 27;
@@ -53,8 +56,8 @@ public static class PoseGridCheck
                 var bits = new byte[32];
                 for (int k = 0; k < 256; k++)
                 {
-                    int x = 8 + 4 * (k % 32) + 2;
-                    int y = target.height - 1 - (8 + 4 * (k / 32) + 2);
+                    int x = 8 + cell * (k % 32) + cell / 2;
+                    int y = target.height - 1 - (8 + cell * (k / 32) + cell / 2);
                     if (pixels[4 * (y * target.width + x) + 1] >= 128)
                         bits[k / 8] |= (byte)(128 >> (k % 8));
                 }
@@ -75,6 +78,9 @@ public static class PoseGridCheck
                 l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             anim.Rebind();
+            // The SDK parameter driver normally selects external motion in VRChat.
+            if (anim.parameters.Any(p => p.name == "VRCROS_External"))
+                anim.SetBool("VRCROS_External", true);
             foreach (int flags in new[] { 0, 1, 3, 2, 3, 0, 3 })
             {
                 anim.SetBool("VRCROS_Lock", (flags & 1) != 0);
@@ -87,8 +93,8 @@ public static class PoseGridCheck
                 new Vector3(1, 0, 90), new Vector3(1, .6f, 90), new Vector3(1, 0, 90) };
             for (int i = 0; i < stops.Length; i++)
             {
-                anim.SetFloat("VRCROS_X", -stops[i].y / 5);
-                anim.SetFloat("VRCROS_Z", stops[i].x / 5);
+                anim.SetFloat("VRCROS_X", -stops[i].y / extent);
+                anim.SetFloat("VRCROS_Z", stops[i].x / extent);
                 anim.SetFloat("VRCROS_Yaw", -stops[i].z / 180);
                 for (int j = 0; j < 8; j++) anim.Update(.02f);
                 ReadGrid("VPR1_FX", i);

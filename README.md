@@ -32,7 +32,8 @@ Prefer to do it yourself? Follow the steps below. Use [setup diagnostics](docs/g
 |---|---|
 | Standalone drive | PC VRChat and the built Hybrid avatar. You can close Unity. No Python, ROS 2, Docker or headset is needed. |
 | ROS 2 control and OSC LiDAR | PC VRChat with OSC, Windows Python, the prepared URDF and Docker Desktop with WSL 2 and Linux containers. ROS 2 runs inside the image. |
-| Shader pose and RGB-D | Add VRChat Spout Stream and Windows SpoutGL. RGB-D also uses NumPy. |
+| [World pose](docs/guide/motion.md#posepublisher) without RGB-D | PC desktop mode with Python `mss`. Keep the 64 × 16 marker visible. |
+| RGB-D with world pose | Add VRChat Spout Stream, Windows SpoutGL and NumPy. |
 | RViz2 | Add WSLg, Docker Desktop integration for the default WSL distribution and the RViz2 image. |
 
 You can build and inspect containers from the WSL Docker CLI when it shares the Desktop engine. The launcher still uses the Windows CLI. A separate Docker Engine inside WSL is unverified for live VRChat sessions. See [Requirements and Docker options](docs/guide/requirements.md) for versions and an engine check.

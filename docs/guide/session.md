@@ -10,7 +10,7 @@ Use Docker Desktop with Linux containers and WSL 2. If you use the Docker CLI fr
 docker build -t vrchat-ros2:desktop .
 ```
 
-In PC VRChat, wear your Hybrid avatar, enable OSC in the VRChat action menu and stand still. For a pose or RGB-D build, enable **Spout Stream** on the stream camera and include your avatar in the camera view. The lens can be hidden. The first PR2 build needs no Spout receiver.
+In PC VRChat, wear your Hybrid avatar, enable OSC in the VRChat action menu and stand still. For [pose without RGB-D](motion.md#posepublisher), leave Spout off and keep the top left of the game visible. For an RGB-D build or a legacy Spout avatar, enable **Spout Stream** on the stream camera and include your avatar in the camera view. The lens can be hidden. The first PR2 build needs no Spout receiver.
 
 If you reopened PowerShell, restore the paths from the repository root. The following paths are for the first PR2 build. For other builds, use the matching `$model` from the [Robot Catalog](robots.md).
 
@@ -25,7 +25,7 @@ Use the same URDF you imported into Unity. In the [first drive](quickstart.md) P
 & $py tools/bringup.py $model
 ```
 
-The Windows launcher starts the OSC relay, the Spout receiver if needed and the ROS 2 container. It requests external control and anchoring. Wait for **PAUSED** and **ready**. If readiness fails, [check the connection](troubleshooting.md).
+The Windows launcher starts the OSC relay, the sensor reader selected by the URDF and the ROS 2 container. It requests external control and anchoring. Wait for **PAUSED** and **ready**. If readiness fails, [check the connection](troubleshooting.md).
 
 ## Send a short command
 

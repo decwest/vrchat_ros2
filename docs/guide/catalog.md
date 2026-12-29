@@ -7,7 +7,7 @@ The converter reads selected Gazebo system and sensor declarations from URDF or 
 | [DiffDrive](motion.md#diffdrive) | Forward and yaw velocity | Planar differential motion |
 | [VelocityControl](motion.md#velocitycontrol) | Forward, lateral and yaw velocity | Omnidirectional motion |
 | [OdometryPublisher](motion.md#odometrypublisher) | Integrated commands | Odometry and dynamic TF |
-| [PosePublisher](motion.md#posepublisher) | Shader data over Spout | Observed pose in the VRChat world |
+| [PosePublisher](motion.md#posepublisher) | Desktop marker, or Spout with RGB-D | Observed pose in the VRChat world |
 | [LiDAR](sensors.md#lidar) | Planar `lidar`, `gpu_lidar` or Classic `ray` | Sparse LaserScan from colliders |
 | [RGB-D camera](sensors.md#rgb-d-camera) | `rgbd_camera` or `camera` | Color, depth, calibration and point cloud |
 | [Depth Scan](sensors.md#depth-scan) | Camera depth and optional height band | LaserScan projected from visible surfaces |

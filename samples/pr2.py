@@ -92,6 +92,7 @@ def main():
     parser.add_argument("--workspace-extent", type=float, metavar="METRES",
                         help="Planar travel per axis from the start (default +/-5 m)")
     parser.add_argument("--lidar", action="store_true", help="Use the base laser")
+    parser.add_argument("--pose", action="store_true", help="Include world pose without RGB-D")
     parser.add_argument("--rgbd", action="store_true", help="Render depth at the left wide camera")
     parser.add_argument("--depth-scan-height", type=float, nargs=2, metavar=("MIN", "MAX"),
                         help="Store a default height band in metres for --rgbd")
@@ -113,7 +114,7 @@ def main():
         package = Path(tmp) / "pr2_description"
         source = adapt(package, args.lidar, args.rgbd, args.depth_scan_height,
                        args.lidar_targets, args.rgbd_targets)
-        model = prepare(source, args.output, "pr2", "PR2", "omni", joint=posture(),
+        model = prepare(source, args.output, "pr2", "PR2", "omni", joint=posture(), pose=args.pose,
                         workspace_extent=args.workspace_extent, position_sync=args.position_sync)
         dest = model.parent.parent
         shutil.copyfile(package / "package.xml", dest / "upstream-package.xml")

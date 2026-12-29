@@ -30,6 +30,7 @@ def read_panel(reader, scale=1):
 
 def stream(args, reader, sock, output):
     scale = 2 if getattr(args, 'large', False) else 1
+    compact = getattr(args, "compact", False)
     if args.camera:
         import numpy as np
         from camera_grid import decode_camera
@@ -48,8 +49,8 @@ def stream(args, reader, sock, output):
                 break
             if args.camera:
                 status, sample, panel = read_panel(reader, scale)
-            elif getattr(args, "spout", None):
-                status, marker = reader.grab(128, 32)
+            elif getattr(args, "spout", None) or compact:
+                status, marker = reader.grab(64, 16) if compact else reader.grab(128, 32)
                 sample = decode_grid(marker) if marker is not None else None
                 if marker is not None and sample is None:
                     status = "invalid"
@@ -99,7 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list-spout", action="store_true", help="list local Spout sender names and exit")
     parser.add_argument("--spout", metavar="NAME", help="read RGB-D from a named Spout sender instead of the desktop")
-    parser.add_argument("--urdf", type=Path, help="select the Spout panel size from an expanded URDF")
+    parser.add_argument("--urdf", type=Path, help="select the pose transport and panel size from an expanded URDF")
     parser.add_argument('--large', action='store_true', help='use the Spout 160 avatar (160x120)')
     parser.add_argument("--invert", action="store_true", help="flip Spout input vertically")
     parser.add_argument("--camera", action="store_true", help="include the camera panel; requires NumPy")
@@ -116,10 +117,11 @@ def main():
         with SpoutGL.SpoutReceiver() as receiver:
             print(receiver.getSenderList())
         return
+    args.compact = False
     pose_only = False
     if args.urdf:
-        if not args.spout or args.large:
-            parser.error("--urdf requires --spout and replaces --large")
+        if args.large:
+            parser.error("--urdf replaces --large")
         from vrchat_ros2_plugins.model import camera_from_urdf
         xml = args.urdf.read_bytes()
         root = ET.fromstring(xml)
@@ -127,8 +129,13 @@ def main():
             from vrchat_ros2_plugins.profile import read_profile
             profile = read_profile(root)
             if not profile.pose:
-                parser.error("This robot has no Spout probe")
+                parser.error("This robot has no pose probe")
             pose_only = not profile.camera
+            args.compact = profile.desktop_pose
+        if args.compact and (args.spout is not None or args.camera):
+            parser.error("Desktop pose uses only the VRChat window")
+        if not args.compact and not args.spout:
+            parser.error("This model requires --spout")
         if not pose_only:
             args.large = camera_from_urdf(xml).width == 160
     if args.spout is not None:

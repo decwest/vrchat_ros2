@@ -15,18 +15,20 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import pose_trial
 import pose_report
+import shader_stream
+from vrchat_ros2_plugins.observation import pack
 from vrchat_ros2_bridge import osc
 from vrchat_ros2_plugins.pose import CONTACT_FIELDS, Pose, contact_pose, decode_grid
 
 
-def grid(payload):
-    """Expand a 32-byte wire packet into 4x4 pixel cells."""
+def grid(payload, cell=4):
+    """Expand a 32-byte wire packet into square pixel cells."""
     pixels = bytearray()
     for row in struct.unpack(">8I", payload):
-        line = b"".join(bytes((v, v, v, 255)) * 4
+        line = b"".join(bytes((v, v, v, 255)) * cell
                         for i in reversed(range(32))
                         for v in [255 if (row >> i) & 1 else 0])
-        pixels.extend(line * 4)
+        pixels.extend(line * cell)
     return pixels
 
 
@@ -57,6 +59,31 @@ class GridTests(unittest.TestCase):
             pose = sample.pose.relative_to(observations[0].pose)
             self.assertLess(math.hypot(pose.x - x, pose.y - y), 1e-5)
             self.assertAlmostEqual(math.degrees(pose.yaw), yaw, places=4)
+
+    def test_compact_grid(self):
+        pixels = grid(GPU, 2)
+        self.assertEqual(len(pixels), 64 * 16 * 4)
+        self.assertEqual(decode_grid(pixels), decode_grid(grid(GPU)))
+        self.assertIsNone(decode_grid(pixels[:-1]))
+        pixels[-3] ^= 255
+        self.assertIsNone(decode_grid(pixels))
+
+    def test_desktop_urdf_reader(self):
+        xml = (b'<robot><link name="base_footprint"/>'
+               b'<vrchat drive="omni" pose="desktop"/></robot>')
+        argv = ["shader_stream.py", "--urdf", "test.urdf", "--publish", "9010"]
+        with patch.object(sys, "argv", argv), patch.object(Path, "read_bytes", return_value=xml), \
+                patch.object(shader_stream, "GridReader") as reader, \
+                patch.object(shader_stream.socket, "socket") as udp, \
+                patch.object(shader_stream.time, "sleep"), patch("builtins.print"):
+            frame = ("ok", grid(GPU, 2))
+            reader.return_value.grab.side_effect = [frame, frame, ("obscured", None), KeyboardInterrupt]
+            shader_stream.main()
+            self.assertEqual(reader.return_value.grab.call_count, 4)
+            for call in reader.return_value.grab.call_args_list:
+                self.assertEqual(call.args, (64, 16))
+            udp.return_value.__enter__.return_value.sendto.assert_called_once_with(
+                pack(decode_grid(grid(GPU))), ("127.0.0.1", 9010))
 
     def test_actual_shader_packet(self):
         measurement = decode_grid(grid(GPU))

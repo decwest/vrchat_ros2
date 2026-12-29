@@ -49,7 +49,7 @@ def exercise(node, peer, folder, route, drop=False):
                     continue
                 msg = PoseStamped()
                 msg.header.stamp = node.get_clock().now().to_msg()
-                msg.header.frame_id = "vrchat_world"
+                msg.header.frame_id = "world"
                 msg.pose.position.x = 10. + x
                 msg.pose.orientation.w = 1.
                 output.publish(msg)

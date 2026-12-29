@@ -210,7 +210,7 @@ if __name__ == "__main__":
     parser.add_argument("--drive", choices=("differential", "omni"), help="Fallback if no motion system")
     parser.add_argument("--lidar", help="Name of a planar lidar, gpu_lidar or Classic ray")
     parser.add_argument("--rgbd", help="Adapt rgbd_camera or add Unity depth to a named camera")
-    parser.add_argument("--pose", action="store_true", help="Include Spout pose even without RGB-D")
+    parser.add_argument("--pose", action="store_true", help="Include world pose without RGB-D")
     parser.add_argument("--xacro", dest="expand", action="store_true", help="Expand a trusted Xacro input")
     parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
     parser.add_argument("--position-sync", choices=("single", "split"),

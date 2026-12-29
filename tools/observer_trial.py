@@ -85,7 +85,7 @@ class Trial:
             self.stamp("odom", msg)
 
     def observe(self, msg):
-        if msg.header.frame_id == "vrchat_world":
+        if msg.header.frame_id == "world":
             self.pose = self.planar(msg.pose)
             self.stamp("pose", msg)
             if self.base is not None and self.active:

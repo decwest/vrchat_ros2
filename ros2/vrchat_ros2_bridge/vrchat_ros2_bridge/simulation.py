@@ -94,7 +94,7 @@ class Simulation(AvatarLink, Controller):
         return stamp > self.since and 0 <= self.get_clock().now().nanoseconds - stamp < self.session.timeout * 1e9
 
     def observe(self, msg):
-        if msg.header.frame_id != "vrchat_world" or not self.fresh(msg):
+        if msg.header.frame_id != "world" or not self.fresh(msg):
             return
         p, q = msg.pose.position, msg.pose.orientation
         self.session.observe(time.monotonic(), Pose(p.x, p.y, 2 * math.atan2(q.z, q.w)))

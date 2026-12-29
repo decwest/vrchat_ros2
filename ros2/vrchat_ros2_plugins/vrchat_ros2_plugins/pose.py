@@ -26,19 +26,20 @@ class Observation(NamedTuple):
 
 
 def decode_grid(bgra):
-    """Read the centre pixel of each 4x4 cell in a 128x32 top-down BGRA image.
+    """Read the centre pixel of each bit cell in a 64x16 or 128x32 top-down BGRA image.
 
     Missing or damaged data is not a pose. Never substitute a command or a
     cached coordinate. The encoded position is the base_link renderer origin.
     """
-    if len(bgra) != 128 * 32 * 4:
+    cell = {64 * 16 * 4: 2, 128 * 32 * 4: 4}.get(len(bgra))
+    if cell is None:
         return None
     words = []
     for row in range(8):
         word = 0
-        offset = ((row * 4 + 2) * 128 + 2) * 4
+        offset = ((row * cell + cell // 2) * 32 * cell + cell // 2) * 4
         for bit in range(32):
-            word = (word << 1) | (bgra[offset + bit * 16 + 1] >= 128)
+            word = (word << 1) | (bgra[offset + bit * cell * 4 + 1] >= 128)
         if row == 0 and word != 0x56505231:  # VPR1
             return None
         words.append(word)

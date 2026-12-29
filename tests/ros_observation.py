@@ -63,7 +63,7 @@ def run():
         assert clouds[0].is_dense and clouds[0].point_step == 16
         x, y, z, rgb_word = struct.unpack_from("<fffI", clouds[0].data)
         assert x < 0 and y < 0 and z == 2.25 and rgb_word == 0x7b0c4d
-        assert pose.header.frame_id == "vrchat_world"
+        assert pose.header.frame_id == "world"
         assert (pose.pose.position.x, pose.pose.position.y, pose.pose.position.z) == (2, -1, .08)
         assert abs(pose.pose.orientation.z - math.sqrt(.5)) < 1e-6
         for key, msgs in records.items():

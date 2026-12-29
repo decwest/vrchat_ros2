@@ -41,7 +41,7 @@ class GridReader:
         point = wintypes.POINT(8, 8)
         if self.user.IsIconic(self.window) or not self.user.ClientToScreen(self.window, ctypes.byref(point)):
             return "unavailable", None
-        corners = [(0, 0), (127, 0), (0, 31), (127, 31)]
+        corners = [(x, y) for x in (0, min(width, 128) - 1) for y in (0, min(height, 32) - 1)]
         if height > 32:
             corners.extend((x, y) for x in (0, 80, 159, 320, width - 1)
                            for y in (152, 212, 272, height - 1))

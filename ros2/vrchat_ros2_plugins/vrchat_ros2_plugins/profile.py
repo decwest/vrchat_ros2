@@ -32,6 +32,7 @@ class Profile:
     rgbd_targets: str = "world"
     workspace_extent: float = DEFAULT_EXTENT
     split_position: bool = False
+    desktop_pose: bool = False
 
 
 def _targets(p, key, enabled):
@@ -53,9 +54,12 @@ def read_profile(robot):
     if "base_footprint" not in links or (laser and laser not in links):
         raise ValueError("Unknown base or laser mount")
     camera = p.get("camera", "")
-    pose = p.get("pose") == "spout"
+    transport = p.get("pose")
+    if transport not in (None, "spout", "desktop"):
+        raise ValueError("Unknown pose transport")
+    pose = transport is not None
     if camera:
-        if not pose or OPTICAL not in links:
+        if transport != "spout" or OPTICAL not in links:
             raise ValueError("Expected Spout and an optical frame")
         camera_from_urdf(ET.tostring(robot))
     command, odom, scan = p.get("command", "cmd_vel"), p.get("odom", "odom"), p.get("scan", "scan")
@@ -86,7 +90,8 @@ def read_profile(robot):
     return Profile(p.get("drive"), command, odom, laser, scan, pose, camera,
                    minimum, maximum, ttl, height, _targets(p, "lidar_targets", laser),
                    _targets(p, "rgbd_targets", camera),
-                   workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)), mode == "split")
+                   workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)), mode == "split",
+                   transport == "desktop")
 
 
 def _visibility(config, p, lidar, rgbd):
@@ -268,7 +273,7 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent
         p.set("scan_max", str(maximum))
         print(f"{lidar} -> 19 world rays, +/-90 degrees, {minimum}..{maximum} m")
     if pose or rgbd or "PosePublisher" in systems:
-        p.set("pose", "spout")
+        p.set("pose", "spout" if rgbd else "desktop")
     if rgbd:
         mount, sensor = _sensor(robot, rgbd, ("rgbd_camera", "camera"))
         if sensor.get("type") == "camera":

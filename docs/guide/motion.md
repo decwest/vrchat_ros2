@@ -29,7 +29,22 @@ The managed session integrates commanded motion. The `odom_topic` field selects 
 
 ## PosePublisher
 
-Select `--pose` or declare a Gazebo PosePublisher. RGB-D also enables pose. The shader encodes the rendered robot pose in the VRChat stream camera. The Windows receiver decodes it and ROS 2 publishes `geometry_msgs/msg/PoseStamped` on `/vrchat/pose`. Compare changes relative to the starting pose when checking odometry. This observation covers the robot and does not report participant poses or every robot link.
+Select `--pose` or declare a Gazebo PosePublisher. ROS 2 publishes the measured robot position and yaw as `geometry_msgs/msg/PoseStamped` on `/vrchat/pose`, with `header.frame_id` set to `world`. Unity (X, Y, Z) maps to ROS (Z, −X, Y) in metres. The frame name changed in Phase 9.1. Update consumers and rebuild the ROS image together. Odometry still starts at the anchor in `odom`. No `world` → `odom` transform is broadcast.
+
+To measure pose without a stream camera, prepare a fresh desktop PR2 from the repository root.
+
+```powershell
+& $py -m pip install mss
+& $py samples/pr2.py ../pr2-pose --pose --lidar
+$model = "../pr2-pose/pr2_description/urdf/pr2.urdf"
+& $py tools/bringup.py $model --dry-run
+```
+
+Rebuild the Hybrid avatar with that URDF and [start the session](session.md) with Spout off. While anchored, the local client draws a 64 × 16 marker eight physical pixels from the top and left of the VRChat game area. Windows reads only that rectangle. Keep it visible at native resolution. A covered or minimized window, scaling or post-processing can interrupt observations. Missing, corrupt or repeated packets do not produce fresh poses. Desktop mode is the target for this path. Headset mirroring is unverified.
+
+RGB-D automatically includes pose in the Spout stream. Previously generated Spout profiles keep their original transport. Use the same generated URDF on both sides.
+
+Compare changes relative to the starting pose when checking odometry. This observation covers the robot and does not report participant poses or every robot link.
 
 ## Workspace
 
