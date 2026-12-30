@@ -54,7 +54,7 @@ class Simulation(AvatarLink, Controller):
     def arm(self, now):
         self.pose_watermark = 0
         self.pending_pose = None
-        self.await_reset_send = False
+        self.await_placement_send = False
         self.entity.clear()
         self.session.stop(now)
         self.session.pause(now)
@@ -66,7 +66,7 @@ class Simulation(AvatarLink, Controller):
 
     def release(self, now, reason=""):
         self.pending_pose = None
-        self.await_reset_send = False
+        self.await_placement_send = False
         self.entity.clear()
         self.session.stop(now, reason)
         self.rays.clear()
@@ -103,7 +103,7 @@ class Simulation(AvatarLink, Controller):
         return stamp > self.since and 0 <= self.get_clock().now().nanoseconds - stamp < self.session.timeout * 1e9
 
     def observe(self, msg):
-        if self.await_reset_send or msg.header.frame_id != "world" or not self.fresh(msg):
+        if self.await_placement_send or msg.header.frame_id != "world" or not self.fresh(msg):
             return
         stamp = self.stamp(msg)
         p, q = msg.pose.position, msg.pose.orientation
@@ -164,9 +164,9 @@ class Simulation(AvatarLink, Controller):
             return
         self.publish_world(odom, now)
         self.on_pose(odom)
-        if self.await_reset_send and self.in_bounds:
+        if self.await_placement_send and self.in_bounds:
             self.since = self.get_clock().now().nanoseconds
-            self.await_reset_send = False
+            self.await_placement_send = False
         self.publish_scan(now)
 
     def features(self, request, response):
@@ -206,18 +206,21 @@ class Simulation(AvatarLink, Controller):
             response.result.error_message = "VRChat itself cannot be controlled by this service"
         return response
 
+    def place(self, target):
+        self.pending_pose = None
+        self.await_placement_send = self.session.pose_required
+        self.entity.clear()
+        self.session.place(time.monotonic(), target)
+        self.rays.clear()
+        self.since = self.get_clock().now().nanoseconds
+
     def reset(self, request, response):
         if request.scope not in (request.SCOPE_DEFAULT, request.SCOPE_ALL, request.SCOPE_STATE):
             response.result.result = Result.RESULT_FEATURE_UNSUPPORTED
             response.result.error_message = "Only robot state is simulated"
         else:
             if self.session.state != State.STOPPED:
-                self.pending_pose = None
-                self.await_reset_send = self.session.pose_required
-                self.entity.clear()
-                self.session.reset(time.monotonic())
-                self.rays.clear()
-                self.since = self.get_clock().now().nanoseconds
+                self.place(Pose(0., 0., 0.))
             response.result.result = Result.RESULT_OK
         return response
 

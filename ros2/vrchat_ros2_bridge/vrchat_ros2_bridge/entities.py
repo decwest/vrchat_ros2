@@ -5,7 +5,10 @@ import time
 
 from geometry_msgs.msg import TransformStamped
 from simulation_interfaces.msg import Bounds, EntityCategory, EntityState, Result, SimulatorFeatures
-from simulation_interfaces.srv import GetEntities, GetEntitiesStates, GetEntityInfo, GetEntityState
+from simulation_interfaces.srv import GetEntities, GetEntitiesStates, GetEntityInfo, GetEntityState, SetEntityState
+
+from vrchat_ros2_plugins.lifecycle import State
+from vrchat_ros2_plugins.pose import Pose
 
 
 def failure(response, code, reason):
@@ -25,14 +28,15 @@ class RobotEntity:
                 (GetEntities, "get_entities", self.query),
                 (GetEntitiesStates, "get_entities_states", self.query),
                 (GetEntityInfo, "get_entity_info", self.info),
-                (GetEntityState, "get_entity_state", self.state)):
+                (GetEntityState, "get_entity_state", self.state),
+                (SetEntityState, "set_entity_state", self.set_state)):
             node.create_service(service, node.prefix + suffix, callback)
 
     def features(self):
         f = SimulatorFeatures
         flags = [f.ENTITY_INFO_GETTING, f.ENTITY_CATEGORIES]
         if self.node.session.pose_required:
-            flags.append(f.ENTITY_STATE_GETTING)
+            flags.extend((f.ENTITY_STATE_GETTING, f.ENTITY_STATE_SETTING))
         return flags
 
     def clear(self):
@@ -104,6 +108,43 @@ class RobotEntity:
         if request.entity != self.name:
             return failure(response, Result.RESULT_NOT_FOUND, "Unknown robot")
         return self.read(response)
+
+    def set_state(self, request, response):
+        if request.entity != self.name:
+            return failure(response, Result.RESULT_NOT_FOUND, "Unknown robot")
+        session = self.node.session
+        if not session.pose_required:
+            return failure(response, Result.RESULT_FEATURE_UNSUPPORTED, "Robot needs PosePublisher")
+        # Older simulation_interfaces versions assign the whole state.
+        pose = getattr(request, "set_pose", True)
+        twist = getattr(request, "set_twist", True)
+        accel = getattr(request, "set_acceleration", True)
+        state = request.state
+        response.result.result = Result.RESULT_OK
+        if not (pose or twist or accel):
+            return response
+        if state.header.frame_id not in ("", "world"):
+            return failure(response, Result.RESULT_FEATURE_UNSUPPORTED, "Expected world frame")
+        for selected, motion in ((twist, state.twist), (accel, state.acceleration)):
+            if selected and any(v != 0. for vec in (motion.linear, motion.angular)
+                                for v in (vec.x, vec.y, vec.z)):
+                return failure(response, Result.RESULT_FEATURE_UNSUPPORTED,
+                               "Only stationary placement is supported. Use cmd_vel for motion.")
+        now = time.monotonic()
+        if session.state != State.PAUSED or session.issue(now) or not self.available(now):
+            return failure(response, Result.RESULT_INCORRECT_STATE,
+                           "Pause the anchored robot and wait for fresh feedback")
+        if not pose:
+            return response  # A paused robot already has zero velocity and acceleration.
+        p, q = state.pose.position, state.pose.orientation
+        if q.x != 0. or q.y != 0. or not math.isclose(math.hypot(q.z, q.w), 1., abs_tol=1e-6):
+            return failure(response, response.INVALID_POSE, "Expected a unit yaw quaternion")
+        try:
+            target = session.local_target(Pose(p.x, p.y, 2 * math.atan2(q.z, q.w)), p.z)
+        except ValueError as exc:
+            return failure(response, response.INVALID_POSE, str(exc))
+        self.node.place(target)
+        return response
 
     def read(self, response):
         if not self.node.session.pose_required:

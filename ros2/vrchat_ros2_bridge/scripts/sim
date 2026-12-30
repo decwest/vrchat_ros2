@@ -1,20 +1,34 @@
 #!/usr/bin/env python3
 """Convenience client for standard simulation services."""
 import argparse
+import math
 import time
 
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray
 from simulation_interfaces.msg import Result, SimulationState
-from simulation_interfaces.srv import GetSimulationState, ResetSimulation, SetSimulationState
-from vrchat_ros2_plugins.lifecycle import service_prefix
+from simulation_interfaces.srv import (
+    GetEntityState, GetSimulationState, ResetSimulation, SetEntityState, SetSimulationState)
+from vrchat_ros2_plugins.lifecycle import POSITION_TOLERANCE, YAW_TOLERANCE, service_prefix
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status"])
+    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status", "place"])
+    parser.add_argument("target", nargs="*", help="place only: ENTITY X_M Y_M YAW_RAD in world")
     parser.add_argument("--namespace", type=service_prefix, default="/vrchat")
     args = parser.parse_args()
+    if args.action == "place":
+        if len(args.target) != 4:
+            parser.error("place requires ENTITY X_M Y_M YAW_RAD")
+        try:
+            x, y, yaw = map(float, args.target[1:])
+        except ValueError:
+            parser.error("Expected numeric world coordinates and yaw in radians")
+        if not all(map(math.isfinite, (x, y, yaw))):
+            parser.error("Coordinates and yaw must be finite")
+    elif args.target:
+        parser.error("Only place takes a target")
     rclpy.init(args=[])
     n = rclpy.create_node("vrchat_sim_client")
     reports = []
@@ -51,8 +65,41 @@ def main():
         if response.result.result not in (Result.RESULT_OK, response.ALREADY_IN_TARGET_STATE):
             raise SystemExit(response.result.error_message or "Transition failed")
 
+    def place(name):
+        query = GetEntityState.Request(entity=name)
+        current = call(GetEntityState, "get_entity_state", query)
+        if current.result.result != Result.RESULT_OK:
+            raise SystemExit(current.result.error_message)
+        req = SetEntityState.Request(entity=name)
+        if hasattr(req, "set_pose"):
+            req.set_pose = True
+        req.state.header.frame_id = "world"
+        p, q = req.state.pose.position, req.state.pose.orientation
+        p.x, p.y, p.z = x, y, current.state.pose.position.z
+        q.z, q.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        response = call(SetEntityState, "set_entity_state", req)
+        if response.result.result != Result.RESULT_OK:
+            raise SystemExit(response.result.error_message)
+        deadline = time.monotonic() + 5.
+        while time.monotonic() < deadline:
+            result = call(GetEntityState, "get_entity_state", query)
+            if result.result.result == Result.RESULT_OK:
+                pose = result.state.pose
+                observed = 2 * math.atan2(pose.orientation.z, pose.orientation.w)
+                if (math.hypot(pose.position.x - x, pose.position.y - y) <= POSITION_TOLERANCE
+                        and abs(math.remainder(observed - yaw, math.tau)) <= YAW_TOLERANCE):
+                    print(f"Observed {name} in world: x={pose.position.x:.4f} m, "
+                          f"y={pose.position.y:.4f} m, yaw={observed:.4f} rad")
+                    return
+            elif result.result.result != Result.RESULT_INCORRECT_STATE:
+                raise SystemExit(result.result.error_message)
+            time.sleep(.05)
+        raise SystemExit("Placement accepted but unconfirmed. Check sim status or reset.")
+
     try:
-        if args.action == "reset":
+        if args.action == "place":
+            place(args.target[0])
+        elif args.action == "reset":
             response = call(ResetSimulation, "reset_simulation", ResetSimulation.Request())
             if response.result.result != Result.RESULT_OK:
                 raise SystemExit(response.result.error_message)

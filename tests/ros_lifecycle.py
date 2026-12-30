@@ -20,7 +20,7 @@ from tf2_ros import Buffer, TransformListener
 from simulation_interfaces.msg import EntityCategory, Result, SimulatorFeatures
 from simulation_interfaces.srv import (
     GetEntities, GetEntitiesStates, GetEntityInfo, GetEntityState,
-    GetSimulationState, GetSimulatorFeatures, ResetSimulation, SetSimulationState)
+    GetSimulationState, GetSimulatorFeatures, ResetSimulation, SetEntityState, SetSimulationState)
 
 from test_profile import castella
 from vrchat_ros2_bridge.simulation import Simulation
@@ -38,6 +38,9 @@ def check_entity_modes():
     try:
         entity = node.entity
         assert SimulatorFeatures.ENTITY_STATE_GETTING not in entity.features()
+        assert SimulatorFeatures.ENTITY_STATE_SETTING not in entity.features()
+        unsupported = entity.set_state(SetEntityState.Request(entity="robot"), SetEntityState.Response())
+        assert unsupported.result.result == Result.RESULT_FEATURE_UNSUPPORTED
         reply = entity.state(GetEntityState.Request(entity="robot"), GetEntityState.Response())
         assert reply.result.result == Result.RESULT_FEATURE_UNSUPPORTED
         for i, angle in enumerate((179, -179, -177)):
@@ -109,7 +112,16 @@ def exercise(sock, viewer=None):
     batch = n.create_client(GetEntitiesStates, "/vrchat/get_entities_states")
     info = n.create_client(GetEntityInfo, "/vrchat/get_entity_info")
     single = n.create_client(GetEntityState, "/vrchat/get_entity_state")
+    setter = n.create_client(SetEntityState, "/vrchat/set_entity_state")
     query = GetEntityState.Request(entity="demo")
+    goal = SetEntityState.Request(entity="demo")
+    if hasattr(goal, "set_pose"):
+        goal.set_pose = True
+    goal.state.header.frame_id = "world"
+    goal.state.pose.position.x = 10.5
+    goal.state.pose.position.y = 4.
+    goal.state.pose.position.z = .1
+    goal.state.pose.orientation.w = 1.
     buffer = Buffer()
     listener = TransformListener(buffer, n)
     origin = 10.
@@ -141,7 +153,11 @@ def exercise(sock, viewer=None):
             x = 0. if frozen else values["Z"] * WORKSPACE
             if delayed is not None:
                 x = delayed
-            sample = Observation(tick, Pose(origin, 3. + x, math.pi / 2), .1)
+            # Anchor heading is +90 degrees. Use multiples of 45 degrees so
+            # the avatar yaw compensation leaves the selected angle unchanged.
+            y = -values["X"] * WORKSPACE
+            yaw = math.pi / 2 - values["Yaw"] * math.pi
+            sample = Observation(tick, Pose(origin - y, 3. + x, yaw), .1)
             for data in packets(sample, rgb, depth):
                 sock.sendto(data, ("127.0.0.1", 19010))
         for _ in range(4):
@@ -183,7 +199,7 @@ def exercise(sock, viewer=None):
     def ready():
         return reports and any(v.key == "ready" and v.value == "True" for v in reports[-1].values)
 
-    until(lambda: all(c.service_is_ready() for c in (state, change, reset, features, listing, batch, info, single))
+    until(lambda: all(c.service_is_ready() for c in (state, change, reset, features, listing, batch, info, single, setter))
           and odom and cmd.get_subscription_count() and values.get("OSC"), 30)
     if viewer:
         for topic in ("/front/points", "/front/depth/scan", "/right/scan"):
@@ -198,7 +214,8 @@ def exercise(sock, viewer=None):
     f = call(features, GetSimulatorFeatures.Request()).features.features
     assert SimulatorFeatures.SIMULATION_RESET_STATE in f
     assert SimulatorFeatures.ENTITY_STATE_GETTING in f
-    assert SimulatorFeatures.ENTITY_STATE_SETTING not in f
+    assert SimulatorFeatures.ENTITY_STATE_SETTING in f
+    call(setter, goal, Result.RESULT_INCORRECT_STATE)
     assert call(listing, GetEntities.Request()).entities == ["demo"]
     names = GetEntities.Request()
     names.filters.filter = "de.*"
@@ -252,6 +269,7 @@ def exercise(sock, viewer=None):
     until(lambda: scan_status()["scan_state"] == "stale")
     assert scan_status()["scan_unknown"] == "19" and ready()
     set_state(1)
+    call(setter, goal, Result.RESULT_INCORRECT_STATE)
     drive(.55)
     set_state(2)
     drive(.2)
@@ -293,6 +311,72 @@ def exercise(sock, viewer=None):
     assert abs(home.pose.position.y - 3.) < 1e-5
     assert home.twist.linear.y == home.acceleration.linear.y == 0.
     assert abs(world("odom").translation.y - 3.) < 1e-5
+    # Bad requests must leave the original state and anchor intact.
+    goal.entity = "unknown"
+    call(setter, goal, Result.RESULT_NOT_FOUND)
+    goal.entity = "demo"
+    goal.state.header.frame_id = "map"
+    call(setter, goal, Result.RESULT_FEATURE_UNSUPPORTED)
+    goal.state.header.frame_id = "world"
+    goal.state.pose.position.z = 0.
+    call(setter, goal, SetEntityState.Response.INVALID_POSE)
+    goal.state.pose.position.z = .1
+    goal.state.pose.position.y = 104.
+    call(setter, goal, SetEntityState.Response.INVALID_POSE)
+    goal.state.pose.position.y = 4.
+    goal.state.pose.orientation.w = 0.
+    call(setter, goal, SetEntityState.Response.INVALID_POSE)
+    goal.state.pose.orientation.w = 1.
+    goal.state.twist.linear.x = 1.
+    if hasattr(goal, "set_pose"):
+        goal.set_pose = False
+        call(setter, goal)  # all flags false: no-op
+        goal.set_twist = True
+    call(setter, goal, Result.RESULT_FEATURE_UNSUPPORTED)
+    assert odom[-1] == 0. and call(single, query).state.pose == home.pose
+    if hasattr(goal, "set_pose"):
+        goal.set_pose = True
+        goal.set_twist = False  # unselected twist is ignored
+    else:
+        goal.state.twist.linear.x = 0.
+    delayed = 0.
+    call(setter, goal)
+    until(lambda: reports[-1].message == "waiting for observed target pose")
+    call(single, query, Result.RESULT_INCORRECT_STATE)
+    call(setter, goal, Result.RESULT_INCORRECT_STATE)
+    set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
+    delayed = None
+    until(ready)
+    placed = call(single, query).state
+    assert get() == 2 and abs(odom[-1] - 1.) < 1e-5
+    assert abs(placed.pose.position.x - 10.5) < 1e-5
+    assert abs(placed.pose.position.y - 4.) < 1e-5
+    assert abs(placed.pose.orientation.z) < 1e-5
+    assert placed.twist.linear.y == placed.acceleration.linear.y == 0.
+    assert abs(world("base_footprint").translation.x - 10.5) < 1e-5
+    assert abs(world("base_footprint").translation.y - 4.) < 1e-5
+    assert abs(world("base_footprint").rotation.z) < 1e-5
+    assert abs(world("odom").translation.x - origin) < 1e-5
+    # The CLI uses the observed floor height and adapts to both service layouts.
+    with subprocess.Popen(["ros2", "run", "vrchat_ros2_bridge", "sim", "place",
+                           "demo", "9.75", "3.25", str(-math.pi / 2)],
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as cli:
+        try:
+            until(lambda: cli.poll() is not None, 15)
+        finally:
+            if cli.poll() is None:
+                cli.kill()
+        output = cli.communicate()[0]
+        assert cli.returncode == 0 and "Observed demo in world" in output, output
+    measured = call(single, query).state.pose
+    assert abs(measured.position.x - 9.75) < 1e-5 and abs(measured.position.y - 3.25) < 1e-5
+    assert abs(measured.position.z - .1) < 1e-5
+    call(reset, ResetSimulation.Request())
+    until(lambda: odom[-1] == 0. and values["Z"] == 0.)
+    reports.clear()
+    until(ready)
+    assert call(single, query).state.pose == home.pose
+    print("PASS: SetEntityState validation, rotated world placement, confirmation and reset")
     frozen = True
     set_state(1)
     drive(1.5)

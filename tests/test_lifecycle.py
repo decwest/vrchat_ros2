@@ -95,7 +95,27 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.s.world_available(1.55))
         self.s.reset(1.6)
         self.s.stop(1.7)
-        self.assertFalse(self.s.reset_pending)
+        self.assertFalse(self.s.placement_pending)
+
+    def test_world_placement(self):
+        self.ready()
+        self.s.pause(.1)
+        target = self.s.local_target(Pose(11., 7., -math.pi), .001)
+        self.assertAlmostEqual(target.x, 5.)
+        self.assertAlmostEqual(target.y, -1.)
+        self.assertAlmostEqual(target.yaw, math.pi/2)
+        for point, z in [(Pose(10., 7.001, 0.), 0.), (Pose(float("nan"), 0., 0.), 0.),
+                         (self.s.origin, .1), (self.s.origin, float("inf"))]:
+            with self.assertRaises(ValueError):
+                self.s.local_target(point, z)
+        self.s.place(.2, target)
+        self.assertFalse(self.s.observe(.3, self.s.origin))
+        self.assertFalse(self.s.observe(.4, Pose(11., 7., math.pi)))
+        self.assertTrue(self.s.observe(.5, Pose(11., 7., -math.pi)))
+        self.assertTrue(self.s.world_available(.5))
+        self.s.reset(.6)
+        self.assertEqual(self.c.pose, STOP)
+        self.assertEqual(self.s.origin, Pose(10., 2., math.pi/2))
 
     def test_loss_is_latched(self):
         self.ready()

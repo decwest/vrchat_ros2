@@ -75,7 +75,7 @@ Run the service query in another sourced terminal. The default namespace exposes
 
 ## World TF and entities
 
-A managed session exposes one robot. Its entity name comes from the prepared URDF's `<robot name="...">`. Discover the name before querying it. These read-only services use the same ROS types and suffixes as the [Gazebo simulation interfaces](https://gazebosim.org/docs/latest/ros2_sim_interfaces/). Change the service prefix to `/vrchat` in a Gazebo client.
+A managed session exposes one robot. Its entity name comes from the prepared URDF's `<robot name="...">`. Discover the name before querying it. These services use the same ROS types and suffixes as the [Gazebo simulation interfaces](https://gazebosim.org/docs/latest/ros2_sim_interfaces/). Change the service prefix to `/vrchat` in a Gazebo client.
 
 ```bash
 ros2 service call /vrchat/get_entities simulation_interfaces/srv/GetEntities '{}'
@@ -85,7 +85,7 @@ ros2 service call /vrchat/get_entities_states simulation_interfaces/srv/GetEntit
 ros2 run tf2_ros tf2_echo world base_footprint
 ```
 
-Discovery and robot category metadata work even without sensors. Both list services accept full-name regular expressions (Python syntax) and category filters. Tag and spatial filters are unsupported. The session does not enumerate participants or world objects. It cannot spawn, delete or teleport entities.
+Discovery and robot category metadata work even without sensors. Both list services accept full-name regular expressions (Python syntax) and category filters. Tag and spatial filters are unsupported. The session does not enumerate participants or world objects. It cannot spawn or delete entities. Use [world placement](#place-the-robot-in-world) to move the managed robot.
 
 With [PosePublisher](motion.md#posepublisher), the first valid observation after the lock echo fixes the origin, including the floor height and heading.
 
@@ -97,3 +97,36 @@ world → odom → base_footprint → robot links
 - **EntityState** returns the latest measured `base_footprint` pose covered by published TF, in `world` with the original ROS observation stamp. A sample arriving between odometry ticks waits for the next tick (normally 20 ms). Use the returned stamp for TF lookup and allow time for delivery on the separate TF topic. Motion can lag odometry. Twist and acceleration are finite differences in world axes, sensitive to timing and noise. They start at zero until two and three samples are available, respectively.
 - **Pause** holds the anchor. **Reset** retains the anchor. For a robot with PosePublisher, reset returns while the robot is paused. After sending the zero pose, the session waits for two consecutive observations within 5 mm and 0.5° of the original anchor. Until then, status reports `waiting for observed reset origin`, play is blocked and state queries return `RESULT_INCORRECT_STATE`. The raw `/vrchat/pose` topic continues to report measurements. **Stop** clears the anchor and any pending observation. The next anchor can be anywhere in the world.
 - **Lost feedback** stops new `world` → `odom` broadcasts. TF buffers may retain older samples, so check timestamps. State queries return `RESULT_INCORRECT_STATE` without a fresh locked pose, `RESULT_FEATURE_UNSUPPORTED` without PosePublisher and `RESULT_NOT_FOUND` for an unknown name. Check `ENTITY_STATE_GETTING` in `get_simulator_features` before requesting state.
+
+## Place the robot in world
+
+Use a managed robot with PosePublisher in a private instance. Pause, wait for `ready`, and inspect its measured position first. Choose a clear destination on the same floor. Placement is instantaneous and does not check collisions or follow terrain.
+
+```bash
+ros2 run vrchat_ros2_bridge sim pause
+ros2 run vrchat_ros2_bridge sim status
+ros2 service call /vrchat/get_entity_state simulation_interfaces/srv/GetEntityState "{entity: 'pr2'}"
+```
+
+The following example places PR2 at **absolute** world coordinates (5 m, 2 m) facing +Y. Substitute coordinates suitable for your world. The last argument is yaw in radians, positive counterclockwise from +X.
+
+```bash
+ros2 run vrchat_ros2_bridge sim place pr2 5.0 2.0 1.5707963268
+```
+
+The CLI uses the measured height, selects the installed service layout and checks the observed pose for up to five seconds. A timeout leaves the command accepted but unconfirmed. Check feedback before retrying. Run `ros2 run vrchat_ros2_bridge sim reset` to return to the original anchor.
+
+### Standard service
+
+Check for `ENTITY_STATE_SETTING` in `get_simulator_features`. The service type is `simulation_interfaces/srv/SetEntityState`. Use the same message as a Gazebo client, with the service prefix changed to `/vrchat`. This Lyrical example assumes a floor height of −0.17 m. Replace `z` with the value from `get_entity_state`.
+
+```bash
+ros2 service call /vrchat/set_entity_state simulation_interfaces/srv/SetEntityState \
+  "{entity: 'pr2', set_pose: true, state: {header: {frame_id: 'world'}, pose: {position: {x: 5.0, y: 2.0, z: -0.17}, orientation: {z: 0.70710678, w: 0.70710678}}}}"
+```
+
+- Inspect `ros2 interface show simulation_interfaces/srv/SetEntityState`. If flags are present, specify `set_pose: true`. Unselected components are ignored. All flags false is a no-op. On the tested Humble and Jazzy packages omit the flags and leave twist and acceleration at zero.
+- The frame must be `world` or empty. The request timestamp is ignored. Use a unit yaw quaternion. Height must match the anchor within 5 mm. The robot retains its anchor height. The [workspace limit](motion.md#workspace) applies along each **anchor-relative** axis after rotation into `odom`.
+- Placement keeps `world` → `odom` fixed and changes `odom` → `base_footprint`. The session remains paused. Unlike continuous driving, the odometry jump is intentional. Velocity and acceleration history is cleared.
+- A successful pose request means the target was accepted. Until two consecutive observations agree within 5 mm and 0.5°, state queries and play are blocked. Wait for a fresh measured state and check readiness before resuming. If confirmation fails, check the visible marker or Spout stream and reset or stop.
+- Unknown names return `RESULT_NOT_FOUND`. Invalid pose or workspace violations return `INVALID_POSE`. A moving, unanchored or unready session returns `RESULT_INCORRECT_STATE`. Unsupported frames, nonzero selected twist or acceleration, and robots without PosePublisher return `RESULT_FEATURE_UNSUPPORTED`. Use the command velocity topic for driving.
