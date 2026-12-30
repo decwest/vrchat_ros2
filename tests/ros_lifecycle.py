@@ -55,6 +55,42 @@ def check_entity_modes():
         node.close()
 
 
+def check_release_boundary():
+    # Replay the gap between the last TF and a final camera frame, without
+    # sleeping or relying on service scheduling to reproduce the race.
+    node = Simulation()
+    try:
+        node.session.pose_required = True
+        node.session.external = True
+        node.session.lock_at = time.monotonic()
+        last_tf = node.get_clock().now().nanoseconds - 10_000_000
+        node.since = last_tf - 100_000_000
+
+        def frame(ns):
+            msg = PoseStamped()
+            msg.header.frame_id = "world"
+            msg.header.stamp = rclpy.time.Time(nanoseconds=ns).to_msg()
+            msg.pose.orientation.w = 1.
+            return msg
+
+        first = frame(last_tf - 15_000_000)
+        node.observe(first)
+        odom = Odometry()
+        odom.header.stamp = frame(last_tf).header.stamp
+        node.publish_world(odom, time.monotonic())
+        node.observe(frame(last_tf + 311_052))
+        assert node.pending_pose is not None
+        req = GetEntityState.Request(entity="robot")
+        reply = node.entity.state(req, GetEntityState.Response())
+        assert reply.result.result == Result.RESULT_OK
+        assert reply.state.header.stamp == first.header.stamp
+        node.release(time.monotonic())
+        assert node.pending_pose is None
+        assert node.entity.state(req, GetEntityState.Response()).result.result == Result.RESULT_INCORRECT_STATE
+    finally:
+        node.close()
+
+
 def exercise(sock, viewer=None):
     n = rclpy.create_node("lifecycle_test")
     cmd = n.create_publisher(TwistStamped, "/demo/cmd_vel", 1)
@@ -77,6 +113,7 @@ def exercise(sock, viewer=None):
     buffer = Buffer()
     listener = TransformListener(buffer, n)
     origin = 10.
+    delayed = None
     enabled = frozen = False
     stream = True
     values = {}
@@ -102,6 +139,8 @@ def exercise(sock, viewer=None):
         if enabled and values.get("Lock") and stream:
             tick += 1
             x = 0. if frozen else values["Z"] * WORKSPACE
+            if delayed is not None:
+                x = delayed
             sample = Observation(tick, Pose(origin, 3. + x, math.pi / 2), .1)
             for data in packets(sample, rgb, depth):
                 sock.sendto(data, ("127.0.0.1", 19010))
@@ -239,19 +278,33 @@ def exercise(sock, viewer=None):
     until(ready)
     assert get() == 2
     call(reset, ResetSimulation.Request(scope=1), Result.RESULT_FEATURE_UNSUPPORTED)
+    # Newly stamped frames may still show the previous location after a reset.
+    delayed = held
     call(reset, ResetSimulation.Request())
     until(lambda: odom[-1] == 0. and values["Z"] == 0.)
+    until(lambda: reports[-1].message == "waiting for observed reset origin")
+    call(single, query, Result.RESULT_INCORRECT_STATE)
+    call(batch, GetEntitiesStates.Request(), Result.RESULT_INCORRECT_STATE)
+    set_state(1, SetSimulationState.Response.STATE_TRANSITION_ERROR)
+    delayed = None
     reports.clear()
     until(ready)
-    assert abs(call(single, query).state.pose.position.y - 3.) < 1e-5
+    home = call(single, query).state
+    assert abs(home.pose.position.y - 3.) < 1e-5
+    assert home.twist.linear.y == home.acceleration.linear.y == 0.
     assert abs(world("odom").translation.y - 3.) < 1e-5
     frozen = True
     set_state(1)
     drive(1.5)
     assert get() == 2 and .15 < odom[-1] < .63, odom[-1]
     assert any("differs" in d.message for d in reports)
+    # Hold the last successful reply across release. Its original timestamp must
+    # remain resolvable even though no more world TF will be published.
+    final = call(single, query).state
     set_state(0)
     until(lambda: not values["Lock"] and not values["OSC"] and odom[-1] == 0.)
+    stamp = rclpy.time.Time.from_msg(final.header.stamp)
+    until(lambda: buffer.can_transform("world", "base_footprint", stamp))
     assert get() == 0
     call(single, query, Result.RESULT_INCORRECT_STATE)
     origin = -4.
@@ -295,6 +348,7 @@ if __name__ == "__main__":
         sock.setblocking(False)
         rclpy.init(args=["--ros-args", "-p", "listen_port:=0", "-p", "osc_port:=19000"])
         check_entity_modes()
+        check_release_boundary()
         launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
                   "model_file:=" + str(path), "osc_port:=19000",
                   "listen_port:=19001", "pose_port:=19010"]

@@ -36,6 +36,7 @@ class RobotEntity:
         return flags
 
     def clear(self):
+        self.first_tf = True
         self.latest = None
         self.stamp = 0
         self.interval = None
@@ -81,6 +82,14 @@ class RobotEntity:
         t, q = tf.transform.translation, tf.transform.rotation
         t.x, t.y, t.z = s.origin.x, s.origin.y, s.origin_height
         q.z, q.w = math.sin(s.origin.yaw / 2), math.cos(s.origin.yaw / 2)
+        if self.first_tf:
+            # Cover the first observation as well as subsequent interpolated queries.
+            first = self.latest.header.stamp
+            if first != stamp:
+                start = TransformStamped(header=self.latest.header, child_frame_id="odom",
+                                         transform=tf.transform)
+                self.node.tf.sendTransform(start)
+            self.first_tf = False
         self.node.tf.sendTransform(tf)
 
     def info(self, request, response):

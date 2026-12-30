@@ -73,9 +73,29 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.s.play(.97))
         self.s.observe(.98, Pose(10., 2.25, math.pi / 2))
         self.s.depth_at = .98
-        self.assertIn("differs", self.s.play(.98))
-        self.s.observe(.99, Pose(10., 2., math.pi / 2))
-        self.assertEqual(self.s.play(.99), "")
+        self.assertIn("reset origin", self.s.play(.98))
+        self.assertFalse(self.s.observe(.99, Pose(10., 2., math.pi / 2)))
+        self.assertIn("reset origin", self.s.play(.99))
+        self.assertTrue(self.s.observe(1., Pose(10., 2., math.pi / 2)))
+        self.assertEqual(self.s.play(1.), "")
+
+    def test_reset_requires_consecutive_origin_observations(self):
+        self.ready()
+        self.s.reset(.1)
+        home = self.s.origin
+        for stale, z in [(Pose(10., 2.01, home.yaw), 0.),
+                         (Pose(10., 2., home.yaw + .02), 0.), (home, .01)]:
+            self.assertFalse(self.s.observe(.2, home))
+            self.assertFalse(self.s.observe(.3, stale, z))
+            self.assertFalse(self.s.world_available(.3))
+        self.assertFalse(self.s.observe(.4, home))
+        self.s.lock_at = 1.5
+        self.assertFalse(self.s.observe(1.5, home))
+        self.assertTrue(self.s.observe(1.55, Pose(10., 2.001, home.yaw + math.tau)))
+        self.assertTrue(self.s.world_available(1.55))
+        self.s.reset(1.6)
+        self.s.stop(1.7)
+        self.assertFalse(self.s.reset_pending)
 
     def test_loss_is_latched(self):
         self.ready()

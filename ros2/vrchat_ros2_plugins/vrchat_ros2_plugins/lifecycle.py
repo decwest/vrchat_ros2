@@ -38,6 +38,8 @@ class Session:
         self.lock_at = self.pose_at = self.depth_at = -math.inf
         self.origin = self.observed = None
         self.origin_height = None
+        self.reset_pending = False
+        self.origin_seen_at = None
         self.mismatch_since = None
         self.center = False
 
@@ -53,6 +55,8 @@ class Session:
         self.control.pose = Pose(*STOP)
         self.control.workspace_limited = False
         # Retain the original world reference. A reset must be observed at that origin.
+        self.reset_pending = self.pose_required and self.origin is not None
+        self.origin_seen_at = None
         self.pose_at = self.depth_at = -math.inf
         self.observed = self.mismatch_since = None
         self.center = False
@@ -71,7 +75,19 @@ class Session:
         if self.origin is None:
             self.origin = pose
             self.origin_height = height
-        self.observed = pose.relative_to(self.origin)
+        relative = pose.relative_to(self.origin)
+        if self.reset_pending:
+            # A newly decoded frame can still show the robot before the reset.
+            distance = math.hypot(relative.x, relative.y, height - self.origin_height)
+            if distance > .005 or abs(relative.yaw) > math.radians(.5):
+                self.origin_seen_at = None
+                return False
+            if self.origin_seen_at is None or now - self.origin_seen_at >= self.timeout:
+                self.origin_seen_at = now
+                return False
+            self.reset_pending = False
+            self.origin_seen_at = None
+        self.observed = relative
         self.pose_at = now
         diff = self.observed.relative_to(self.control.pose)
         if math.hypot(diff.x, diff.y) > .15 or abs(diff.yaw) > math.radians(15):
@@ -92,6 +108,8 @@ class Session:
             return "waiting for VRCROS_External"
         if now - self.lock_at > self.timeout:
             return "missing Lock echo"
+        if self.reset_pending:
+            return "waiting for observed reset origin"
         if self.pose_required and now - self.pose_at > self.timeout:
             return "missing world pose"
         if self.camera and now - self.depth_at > self.timeout:

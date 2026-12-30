@@ -52,6 +52,9 @@ class Simulation(AvatarLink, Controller):
             self.get_logger().warning(str(exc), throttle_duration_sec=2.)
 
     def arm(self, now):
+        self.pose_watermark = 0
+        self.pending_pose = None
+        self.await_reset_send = False
         self.entity.clear()
         self.session.stop(now)
         self.session.pause(now)
@@ -62,6 +65,8 @@ class Simulation(AvatarLink, Controller):
         self.send_flag("OSC", False)
 
     def release(self, now, reason=""):
+        self.pending_pose = None
+        self.await_reset_send = False
         self.entity.clear()
         self.session.stop(now, reason)
         self.rays.clear()
@@ -98,16 +103,28 @@ class Simulation(AvatarLink, Controller):
         return stamp > self.since and 0 <= self.get_clock().now().nanoseconds - stamp < self.session.timeout * 1e9
 
     def observe(self, msg):
-        if msg.header.frame_id != "world" or not self.fresh(msg):
+        if self.await_reset_send or msg.header.frame_id != "world" or not self.fresh(msg):
             return
         stamp = self.stamp(msg)
         p, q = msg.pose.position, msg.pose.orientation
-        if (q.x != 0. or q.y != 0. or not math.isclose(math.hypot(q.z, q.w), 1., abs_tol=1e-6)
-                or stamp <= self.entity.stamp):
+        if (not all(map(math.isfinite, (p.x, p.y, p.z))) or q.x != 0. or q.y != 0.
+                or not math.isclose(math.hypot(q.z, q.w), 1., abs_tol=1e-6)
+                or stamp <= self.pose_watermark):
             return
-        now = time.monotonic()
-        if self.session.observe(now, Pose(p.x, p.y, 2 * math.atan2(q.z, q.w)), p.z):
-            self.entity.update(msg, stamp)
+        self.pose_watermark = stamp
+        self.pending_pose = msg
+
+    def publish_world(self, odom, now):
+        # A single executor commits the observation and TF in the same odometry tick.
+        # Never expose an observation newer than the last odom -> base_footprint.
+        msg = self.pending_pose
+        if msg is not None and self.stamp(msg) <= self.stamp(odom):
+            self.pending_pose = None
+            p, q = msg.pose.position, msg.pose.orientation
+            pose = Pose(p.x, p.y, 2 * math.atan2(q.z, q.w))
+            if self.fresh(msg) and self.session.observe(now, pose, p.z):
+                self.entity.update(msg, self.stamp(msg))
+        self.entity.broadcast(odom.header.stamp, now)
 
     def depth(self, msg):
         if (not self.fresh(msg) or msg.encoding != "32FC1" or msg.is_bigendian or
@@ -145,8 +162,11 @@ class Simulation(AvatarLink, Controller):
                 self.requested = True
                 self.request_at = now + 1.
             return
-        self.entity.broadcast(odom.header.stamp, now)
+        self.publish_world(odom, now)
         self.on_pose(odom)
+        if self.await_reset_send and self.in_bounds:
+            self.since = self.get_clock().now().nanoseconds
+            self.await_reset_send = False
         self.publish_scan(now)
 
     def features(self, request, response):
@@ -192,6 +212,8 @@ class Simulation(AvatarLink, Controller):
             response.result.error_message = "Only robot state is simulated"
         else:
             if self.session.state != State.STOPPED:
+                self.pending_pose = None
+                self.await_reset_send = self.session.pose_required
                 self.entity.clear()
                 self.session.reset(time.monotonic())
                 self.rays.clear()
