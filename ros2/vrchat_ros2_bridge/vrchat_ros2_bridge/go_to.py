@@ -23,7 +23,7 @@ def planar(p, q):
     return Pose(p.x, p.y, 2 * math.atan2(q.z, q.w))
 
 
-def drive_to(node, prefix, name, goal):
+def drive_route(node, prefix, name, goals, laps):
     tf = Buffer()
     listener = TransformListener(tf, node)
     reader = node.create_client(GetEntityState, prefix + "get_entity_state")
@@ -97,11 +97,31 @@ def drive_to(node, prefix, name, goal):
     current, _ = measured()
     check("PAUSED")
     anchor = tf.lookup_transform("world", "odom", rclpy.time.Time()).transform
-    workspace_target(goal, planar(anchor.translation, anchor.rotation), float(status["workspace_extent_m"]))
-    distance = math.hypot(current.x - goal.x, current.y - goal.y)
-    deadline = time.monotonic() + 20 + 2 * distance / SPEED
-    arrival = Arrival()
-    print(f"Driving {name} to {goal} in world, {distance:.3f} m. No obstacle avoidance.", flush=True)
+    origin = planar(anchor.translation, anchor.rotation)
+    for index, goal in enumerate(goals, 1):
+        try:
+            workspace_target(goal, origin, float(status["workspace_extent_m"]))
+        except ValueError as exc:
+            raise ValueError(f"Waypoint {index}: {exc}") from exc
+
+    def leg(goal, current):
+        distance = math.hypot(current.x - goal.x, current.y - goal.y)
+        deadline = time.monotonic() + 20 + 2 * distance / SPEED
+        arrival = Arrival()
+        print(f"Driving {name} to {goal} in world, {distance:.3f} m.", flush=True)
+        while True:
+            start = time.monotonic()
+            current, stamp = measured()
+            check("PLAYING")
+            if status.get("workspace_limited") == "True" or start >= deadline:
+                raise RuntimeError("Workspace limit or goal timeout")
+            velocity = command(goal, current, drive)
+            send(velocity)
+            if arrival.update(stamp, velocity):
+                return current
+            time.sleep(max(0., .04 - (time.monotonic() - start)))
+
+    print("No obstacle avoidance.", flush=True)
     # A timed-out play request may still have succeeded. Only an explicit
     # rejection proves we should leave the previous controller alone.
     cleanup = True
@@ -112,17 +132,17 @@ def drive_to(node, prefix, name, goal):
             cleanup = False
             raise
         wait(lambda: status.get("state") == "PLAYING", 1., "Session did not start")
-        while True:
-            start = time.monotonic()
-            current, stamp = measured()
-            check("PLAYING")
-            if status.get("workspace_limited") == "True" or start >= deadline:
-                raise RuntimeError("Workspace limit or goal timeout")
-            velocity = command(goal, current, drive)
-            send(velocity)
-            if arrival.update(stamp, velocity):
-                break
-            time.sleep(max(0., .04 - (time.monotonic() - start)))
+        for lap in range(1, laps + 1):
+            for index, goal in enumerate(goals, 1):
+                label = f"Lap {lap}/{laps}, waypoint {index}/{len(goals)}"
+                if call(lifecycle, GetSimulationState.Request()).state.state != SimulationState.STATE_PLAYING:
+                    raise RuntimeError(f"{label}: session interrupted")
+                print(label, flush=True)
+                current = leg(goal, current)
+                error = current.relative_to(goal)
+                print(f"Arrived at {current} in world. Error "
+                      f"{1000 * math.hypot(error.x, error.y):.2f} mm, "
+                      f"{abs(math.degrees(error.yaw)):.3f} deg", flush=True)
     finally:
         if cleanup:
             send(STOP)
@@ -132,4 +152,3 @@ def drive_to(node, prefix, name, goal):
             elif state != SimulationState.STATE_PAUSED:
                 raise RuntimeError("Session stopped during drive")
         listener.unregister()
-    print(f"Arrived at {current} in world")

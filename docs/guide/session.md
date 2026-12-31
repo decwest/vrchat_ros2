@@ -119,6 +119,30 @@ The client checks the goal against the anchored workspace before starting. PR2 t
 
 Press Ctrl+C to cancel or run `ros2 run vrchat_ros2_bridge sim pause` in another terminal. The client requests a stop and pause on arrival, cancellation, timeout or missing feedback. It rejects poses older than 250 ms. Check `sim status` before retrying. To drive back, use the original coordinates and heading with `goto`. Reset and placement change the pose instantly.
 
+## Patrol world waypoints
+
+Use the same paused session and [world feedback](#drive-to-a-world-goal) as `goto`. Write a UTF-8 CSV with the header `x,y,yaw`. Each row gives absolute world coordinates in metres and a final heading in radians. Choose positions on one level floor. Check clearance on every leg, including the approach to the first point and the connection between laps. **There is no obstacle avoidance.**
+
+For example, if the robot starts at (5, 2) facing +X, this route moves 60 cm forward, 30 cm left, then diagonally back to the start. Replace the example coordinates for your instance. Save the file as `route.csv` on Windows.
+
+```text
+x,y,yaw
+5.6,2.0,0
+5.6,2.3,0.785398
+5.0,2.0,0
+```
+
+Copy the route into the running container and execute it from PowerShell.
+
+```powershell
+docker cp ./route.csv vrchat-ros2:/tmp/route.csv
+docker exec -it vrchat-ros2 bash -c 'source /ws/install/setup.bash && ros2 run vrchat_ros2_bridge sim patrol pr2 /tmp/route.csv --laps 3'
+```
+
+The client validates all rows and workspace bounds before playing. It stops at each waypoint, confirms the same position and heading tolerances as `goto`, and prints the lap, waypoint, measured pose and errors. One lap visits each row once. Omit `--laps` for a single pass. To return to the starting pose, include it as the last row. Otherwise the final lap ends at the last listed point.
+
+The session pauses after the last point. Ctrl+C, an external pause, stale feedback or a failed leg ends the route. No remaining points are attempted. Check the session and current pose before restarting. A new command begins at row one.
+
 ## Place the robot in world
 
 Use a managed robot with PosePublisher in a private instance. Pause, wait for `ready`, and inspect its measured position first. Choose a clear destination on the same floor. Placement is instantaneous and does not check collisions or follow terrain.

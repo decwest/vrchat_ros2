@@ -20,17 +20,26 @@ SIM = Path(get_package_prefix("vrchat_ros2_bridge")) / "lib/vrchat_ros2_bridge/s
 
 
 def exercise(node, peer, output, mode, goal):
-    args = [sys.executable, str(SIM), "goto", "robot", *map(str, goal), "--namespace", "/lab"]
+    route = Path("/tmp/patrol.csv")
+    if goal is None:
+        # The first leg advances in world Y, the second returns to the start.
+        second = 16. if mode == "invalid" else 10.
+        route.write_text(f"x,y,yaw\n10,-3.88,1.57\n{second},-4,1.57\n")
+        args = [sys.executable, str(SIM), "patrol", "robot", str(route),
+                "--laps", "2", "--namespace", "/lab"]
+    else:
+        args = [sys.executable, str(SIM), "goto", "robot", *map(str, goal), "--namespace", "/lab"]
     values = {}
     start = time.monotonic()
     initial = previous = node.control.pose
     moving = False
     cancelled = False
+    reached_first = False
     last = 0
     with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
         try:
             while proc.poll() is None:
-                if time.monotonic() - start > 25:
+                if time.monotonic() - start > 55:
                     raise TimeoutError((mode, node.control.pose, node.session.issue(time.monotonic())))
                 rclpy.spin_once(node, timeout_sec=.004)
                 while True:
@@ -50,7 +59,12 @@ def exercise(node, peer, output, mode, goal):
                 previous = current
                 assert not node.session.placement_pending
                 progressed = math.dist(current[:2], initial[:2]) > .06
-                if mode == "cancel" and progressed and not cancelled:
+                if mode == "pause":
+                    reached_first |= current.x > .11
+                    if reached_first and current.x < .07 and not cancelled:
+                        node.session.pause(time.monotonic())
+                        cancelled = True
+                if mode in ("cancel", "interrupt") and progressed and not cancelled:
                     proc.send_signal(signal.SIGINT)
                     cancelled = True
                 if not values.get("Lock") or (mode == "drop" and progressed):
@@ -74,7 +88,17 @@ def exercise(node, peer, output, mode, goal):
             log = proc.communicate()[0]
     print(mode, log, flush=True)
     assert node.session.state == State.PAUSED and not any(node.control.velocity)
-    if mode == "outside":
+    if mode == "patrol":
+        assert moving and proc.returncode == 0
+        assert log.count("Arrived") == 4 and "Lap 2/2, waypoint 2/2" in log
+        assert math.dist(node.control.pose[:2], initial[:2]) <= .005
+    elif mode == "pause":
+        assert cancelled and proc.returncode and "waypoint 2/2" in log
+        assert log.count("Arrived") == 1 and "Lap 2/2" not in log
+    elif mode == "interrupt":
+        assert cancelled and proc.returncode and "cancelled" in log
+        assert "waypoint 2/2" not in log and "Arrived" not in log
+    elif mode in ("outside", "invalid"):
         assert proc.returncode and not moving and "Outside" in log
     elif mode == "reach":
         assert moving and proc.returncode == 0 and "Arrived" in log
@@ -101,10 +125,16 @@ if __name__ == "__main__":
         output = node.create_publisher(PoseStamped, "vrchat/pose", 1)
         try:
             exercise(node, peer, output, "outside", (16., -4., 0.))
+            exercise(node, peer, output, "invalid", None)
+            exercise(node, peer, output, "patrol", None)
+            if drive == "omni":
+                exercise(node, peer, output, "pause", None)
             exercise(node, peer, output, "reach", (9.85, -3.7, 2.3))
             if drive == "omni":
                 exercise(node, peer, output, "cancel", (10., -3., 0.))
                 exercise(node, peer, output, "drop", (10., -3., 0.))
+            if drive == "differential":
+                exercise(node, peer, output, "interrupt", None)
             print("PASS", drive)
         finally:
             node.close()

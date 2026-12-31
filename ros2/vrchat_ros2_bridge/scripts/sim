@@ -16,10 +16,13 @@ from vrchat_ros2_plugins.lifecycle import POSITION_TOLERANCE, YAW_TOLERANCE, ser
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status", "place", "goto"])
-    parser.add_argument("target", nargs="*", help="place or goto: ENTITY X_M Y_M YAW_RAD in world")
+    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status", "place", "goto", "patrol"])
+    parser.add_argument("target", nargs="*", help="place or goto: ENTITY X_M Y_M YAW_RAD in world, patrol: ENTITY ROUTE.csv")
     parser.add_argument("--namespace", type=service_prefix, default="/vrchat")
+    parser.add_argument("--laps", type=int, help="Passes through a patrol CSV (default 1)")
     args = parser.parse_args()
+    if args.laps is not None and (args.action != "patrol" or args.laps < 1):
+        parser.error("--laps requires patrol and a positive count")
     if args.action in ("place", "goto"):
         if len(args.target) != 4:
             parser.error(f"{args.action} requires ENTITY X_M Y_M YAW_RAD")
@@ -29,9 +32,18 @@ def main():
             parser.error("Expected numeric world coordinates and yaw in radians")
         if not all(map(math.isfinite, (x, y, yaw))):
             parser.error("Coordinates and yaw must be finite")
+    elif args.action == "patrol":
+        from vrchat_ros2_plugins.go_to import read_route
+        if len(args.target) != 2:
+            parser.error("patrol requires ENTITY ROUTE.csv")
+        try:
+            with open(args.target[1], encoding="utf-8-sig", newline="") as stream:
+                goals = read_route(stream)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     elif args.target:
-        parser.error("Only place and goto take a target")
-    if args.action == "goto":
+        parser.error("Only place, goto and patrol take a target")
+    if args.action in ("goto", "patrol"):
         # Keep ROS alive during Ctrl+C cleanup so the final stop can be delivered.
         from rclpy.signals import SignalHandlerOptions
         rclpy.init(args=[], signal_handler_options=SignalHandlerOptions.NO)
@@ -105,11 +117,13 @@ def main():
         raise SystemExit("Placement accepted but unconfirmed. Check sim status or reset.")
 
     try:
-        if args.action == "goto":
-            from vrchat_ros2_bridge.go_to import drive_to
+        if args.action in ("goto", "patrol"):
+            from vrchat_ros2_bridge.go_to import drive_route
             from vrchat_ros2_plugins.pose import Pose
+            if args.action == "goto":
+                goals = [Pose(x, y, yaw)]
             try:
-                drive_to(n, args.namespace, args.target[0], Pose(x, y, yaw))
+                drive_route(n, args.namespace, args.target[0], goals, args.laps or 1)
             except KeyboardInterrupt:
                 raise SystemExit("Drive cancelled")
             except (RuntimeError, ValueError) as exc:

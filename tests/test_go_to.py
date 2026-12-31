@@ -1,4 +1,5 @@
 """World goal control under delayed planar feedback."""
+import io
 import math
 from pathlib import Path
 import sys
@@ -6,11 +7,22 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ros2/vrchat_ros2_plugins"))
 
-from vrchat_ros2_plugins.go_to import Arrival, command
+from vrchat_ros2_plugins.go_to import Arrival, command, read_route
 from vrchat_ros2_plugins.velocity import Pose, STOP, VelocityControl
 
 
 class GoalTest(unittest.TestCase):
+    def test_route(self):
+        self.assertEqual(read_route(io.StringIO("x,y,yaw\r\n1,-2,3.14\r\n\r\n0,0,0\r\n")),
+                         [Pose(1., -2., 3.14), Pose(0., 0., 0.)])
+
+    def test_bad_route(self):
+        for text in ("", "y,x,yaw\n1,2,0", "x,y,yaw\n", "x,y,yaw\n1,2,0\n2,3,nan",
+                     "x,y,yaw\n1,inf,0", "x,y,yaw\n1,2", "x,y,yaw\n1,2,0,1",
+                     'x,y,yaw\n1,2,"0'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                read_route(io.StringIO(text))
+
     def test_delay(self):
         for drive in ("omni", "differential"):
             for goal in (Pose(-.6, .3, -2.), Pose(0., -.5, 0.), Pose(0., 0., math.pi)):

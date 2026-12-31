@@ -53,7 +53,7 @@ Have a Gazebo model? [Prepare your own URDF or Xacro](docs/guide/robots.md#your-
 
 ## Documentation
 
-[Plugin catalog](docs/guide/catalog.md) · [Motion and odometry](docs/guide/motion.md) · [World TF and entities](docs/guide/session.md#world-tf-and-entities) · [World placement](docs/guide/session.md#place-the-robot-in-world) · [Drive to a world goal](docs/guide/session.md#drive-to-a-world-goal) · [Sensor topics](docs/guide/sensors.md) · [Observation targets](docs/guide/visibility.md) · [Experiments](docs/guide/experiments.md) · [Troubleshooting](docs/guide/troubleshooting.md)
+[Plugin catalog](docs/guide/catalog.md) · [Motion and odometry](docs/guide/motion.md) · [World TF and entities](docs/guide/session.md#world-tf-and-entities) · [World placement](docs/guide/session.md#place-the-robot-in-world) · [Drive to a world goal](docs/guide/session.md#drive-to-a-world-goal) · [Waypoint patrol](docs/guide/session.md#patrol-world-waypoints) · [Sensor topics](docs/guide/sensors.md) · [Observation targets](docs/guide/visibility.md) · [Experiments](docs/guide/experiments.md) · [Troubleshooting](docs/guide/troubleshooting.md)
 
 Build the searchable English manual from the repository root with Python 3.12 in PowerShell.
 
