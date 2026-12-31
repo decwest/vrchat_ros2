@@ -24,6 +24,16 @@ POSITION_TOLERANCE = .005
 YAW_TOLERANCE = math.radians(.5)
 
 
+def workspace_target(world, origin, extent):
+    x, y, yaw = world.relative_to(origin)
+    if not all(map(math.isfinite, (x, y, yaw, extent))) or extent <= 0:
+        raise ValueError("Invalid goal or workspace")
+    if max(abs(x), abs(y)) > extent + 1e-9:
+        raise ValueError(f"Outside the +/-{extent:g} m anchor-relative workspace")
+    # A rotated point on the boundary can round a few ulps past the OSC limit.
+    return Pose(max(-extent, min(x, extent)), max(-extent, min(y, extent)), yaw)
+
+
 class Session:
     def __init__(self, control, *, pose=False, camera=False, timeout=1., grace=.5):
         if not all(math.isfinite(x) and x > 0 for x in (timeout, grace)):
@@ -60,12 +70,7 @@ class Session:
             raise ValueError("Pose must be finite")
         if abs(height - self.origin_height) > POSITION_TOLERANCE:
             raise ValueError(f"Use the anchor height z={self.origin_height:g} m")
-        x, y, yaw = world.relative_to(self.origin)
-        extent = self.control.extent
-        if max(abs(x), abs(y)) > extent + 1e-9:
-            raise ValueError(f"Outside the +/-{extent:g} m anchor-relative workspace")
-        # A rotated point on the boundary can round a few ulps past the OSC limit.
-        return Pose(max(-extent, min(x, extent)), max(-extent, min(y, extent)), yaw)
+        return workspace_target(world, self.origin, self.control.extent)
 
     def reset(self, now):
         self.place(now, Pose(*STOP))

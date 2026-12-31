@@ -98,6 +98,27 @@ world → odom → base_footprint → robot links
 - **Pause** holds the anchor. **Reset** retains the anchor. For a robot with PosePublisher, reset returns while the robot is paused. After sending the zero pose, the session waits for two consecutive observations within 5 mm and 0.5° of the original anchor. Until then, status reports `waiting for observed reset origin`, play is blocked and state queries return `RESULT_INCORRECT_STATE`. The raw `/vrchat/pose` topic continues to report measurements. **Stop** clears the anchor and any pending observation. The next anchor can be anywhere in the world.
 - **Lost feedback** stops new `world` → `odom` broadcasts. TF buffers may retain older samples, so check timestamps. State queries return `RESULT_INCORRECT_STATE` without a fresh locked pose, `RESULT_FEATURE_UNSUPPORTED` without PosePublisher and `RESULT_NOT_FOUND` for an unknown name. Check `ENTITY_STATE_GETTING` in `get_simulator_features` before requesting state.
 
+## Drive to a world goal
+
+Use `sim goto ENTITY X Y YAW` for a short drive on a clear, level floor. It sends stamped velocity commands and reads measured poses from `GetEntityState`. It does **no path planning or obstacle avoidance**. Leave space for the whole robot to translate and turn.
+
+Rebuild the Docker image after updating. Prepare PR2 or TurtleBot3 Burger with `--pose` for desktop pose feedback. Start a managed session in a private instance and keep the pose panel visible. Leave the robot paused and ready, with no other velocity controller running.
+
+```bash
+ros2 run vrchat_ros2_bridge sim status
+ros2 service call /vrchat/get_entity_state simulation_interfaces/srv/GetEntityState "{entity: 'pr2'}"
+```
+
+Choose a nearby **absolute** position in `world` on the current floor. Replace the example coordinates in metres and final yaw in radians (+Y is π/2). The session reports its drive type and resolved command topic automatically.
+
+```bash
+ros2 run vrchat_ros2_bridge sim goto pr2 5.0 2.0 1.5707963268
+```
+
+The client checks the goal against the anchored workspace before starting. PR2 translates directly. Burger turns toward the goal and drives forward. Both turn to the final heading at the destination. Speed is limited to 0.25 m/s and 0.8 rad/s. Arrival requires measurements within 5 mm and 0.5° for 0.3 s. These thresholds describe feedback, not independent accuracy.
+
+Press Ctrl+C to cancel or run `ros2 run vrchat_ros2_bridge sim pause` in another terminal. The client requests a stop and pause on arrival, cancellation, timeout or missing feedback. It rejects poses older than 250 ms. Check `sim status` before retrying. To drive back, use the original coordinates and heading with `goto`. Reset and placement change the pose instantly.
+
 ## Place the robot in world
 
 Use a managed robot with PosePublisher in a private instance. Pause, wait for `ready`, and inspect its measured position first. Choose a clear destination on the same floor. Placement is instantaneous and does not check collisions or follow terrain.

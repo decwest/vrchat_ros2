@@ -23,7 +23,7 @@ class Controller(Node):
         self.limit_reported = False
         self.pub = self.create_publisher(Odometry, 'odom', 1)
         self.tf = TransformBroadcaster(self)
-        self.create_subscription(TwistStamped, 'cmd_vel', self.command, 1)
+        self.command_sub = self.create_subscription(TwistStamped, 'cmd_vel', self.command, 1)
         self.create_timer(.02, self.publish_pose)
 
     def command(self, msg):

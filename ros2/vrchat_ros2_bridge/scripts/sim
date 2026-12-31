@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Convenience client for standard simulation services."""
 import argparse
+from collections import deque
+import signal
 import math
 import time
 
@@ -14,13 +16,13 @@ from vrchat_ros2_plugins.lifecycle import POSITION_TOLERANCE, YAW_TOLERANCE, ser
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status", "place"])
-    parser.add_argument("target", nargs="*", help="place only: ENTITY X_M Y_M YAW_RAD in world")
+    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status", "place", "goto"])
+    parser.add_argument("target", nargs="*", help="place or goto: ENTITY X_M Y_M YAW_RAD in world")
     parser.add_argument("--namespace", type=service_prefix, default="/vrchat")
     args = parser.parse_args()
-    if args.action == "place":
+    if args.action in ("place", "goto"):
         if len(args.target) != 4:
-            parser.error("place requires ENTITY X_M Y_M YAW_RAD")
+            parser.error(f"{args.action} requires ENTITY X_M Y_M YAW_RAD")
         try:
             x, y, yaw = map(float, args.target[1:])
         except ValueError:
@@ -28,10 +30,16 @@ def main():
         if not all(map(math.isfinite, (x, y, yaw))):
             parser.error("Coordinates and yaw must be finite")
     elif args.target:
-        parser.error("Only place takes a target")
-    rclpy.init(args=[])
+        parser.error("Only place and goto take a target")
+    if args.action == "goto":
+        # Keep ROS alive during Ctrl+C cleanup so the final stop can be delivered.
+        from rclpy.signals import SignalHandlerOptions
+        rclpy.init(args=[], signal_handler_options=SignalHandlerOptions.NO)
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+    else:
+        rclpy.init(args=[])
     n = rclpy.create_node("vrchat_sim_client")
-    reports = []
+    reports = deque(maxlen=1)
 
     def receive(msg):
         reports.extend(d for d in msg.status if d.name == "vrchat_ros2/session"
@@ -97,7 +105,16 @@ def main():
         raise SystemExit("Placement accepted but unconfirmed. Check sim status or reset.")
 
     try:
-        if args.action == "place":
+        if args.action == "goto":
+            from vrchat_ros2_bridge.go_to import drive_to
+            from vrchat_ros2_plugins.pose import Pose
+            try:
+                drive_to(n, args.namespace, args.target[0], Pose(x, y, yaw))
+            except KeyboardInterrupt:
+                raise SystemExit("Drive cancelled")
+            except (RuntimeError, ValueError) as exc:
+                raise SystemExit(str(exc))
+        elif args.action == "place":
             place(args.target[0])
         elif args.action == "reset":
             response = call(ResetSimulation, "reset_simulation", ResetSimulation.Request())

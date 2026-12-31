@@ -246,6 +246,7 @@ class Simulation(AvatarLink, Controller):
             return f"{now - stamp:.3f}" if math.isfinite(stamp) else "unavailable"
 
         values = dict(state=s.state.name, ready=str(not issue), external=str(s.external),
+                      drive=self.control.drive, command_topic=self.command_sub.topic_name,
                       last_fault=s.fault, lock_age_s=age(s.lock_at),
                       position_sync="split" if self.split else "single",
                       workspace_extent_m=str(self.control.extent),

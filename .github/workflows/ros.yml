@@ -36,6 +36,8 @@ jobs:
         run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_plugins.py'
       - name: Exercise simulation services, feedback failures and recovery
         run: docker run --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_lifecycle.py'
+      - name: Drive to absolute world goals with both drive types
+        run: docker run --network none --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_go_to.py omni && python3 tests/ros_go_to.py differential'
       - name: Exercise PC observer routes and pose loss with a loopback peer
         if: matrix.distro == 'lyrical'
         run: docker run --network none --rm vrchat-ros2 bash -c 'source install/setup.bash && python3 tests/ros_observer_trial.py'
