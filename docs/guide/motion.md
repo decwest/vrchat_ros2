@@ -21,7 +21,7 @@ Hybrid reads the topic names and accepts `geometry_msgs/msg/TwistStamped` with `
 
 ## VelocityControl
 
-Use `gz::sim::systems::VelocityControl` for omnidirectional bases. The `topic` field selects the command topic. Positive `linear.y` moves left in the robot frame. If the source has no supported drive plugin, `--drive omni` selects this mode. The fallback is differential drive.
+Use `gz::sim::systems::VelocityControl` for omnidirectional bases. The `topic` field selects the command topic. Positive `linear.y` moves left in the robot frame. If the source has no supported drive plugin, `--drive omni` selects this mode. Plain descriptions without controller declarations default to differential drive with a diagnostic. If a model has an unrecognized simulator plugin or a ros2_control block and no recognized drive, explicitly specify `--drive differential` or `--drive omni`.
 
 ## OdometryPublisher
 

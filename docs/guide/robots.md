@@ -29,11 +29,13 @@ Follow the [Unity build steps](quickstart.md#build-a-local-avatar) with the Burg
 
 ## Your own robot
 
+Start with the [conversion check](catalog.md#check-compatibility) before importing a new robot into Unity.
+
 Start with a single URDF tree rooted at `base_footprint` or `base_link`. For a `base_link` root, the converter adds a fixed parent frame named `base_footprint` to the output only. The frames coincide by default. Use `--base-height 0.25` if the original root is 25 cm above the floor. This signed offset is in metres along ROS Z. The tool does not infer ground contact from meshes. Omit the option for a model already rooted at `base_footprint`.
 
 Use a fixed joint to locate each sensor. Select a single drive system and up to one planar laser and one camera. Use `--joint name:=value` to bake a fixed posture, in radians or metres. The [plugin catalog](catalog.md) lists which Gazebo settings carry over.
 
-Place the description in `PACKAGE/urdf/`. Each visual needs a mesh. Binary STL requires a named URDF material. Use package-relative references such as `package://cart_description/meshes/body.stl` and keep the assets in the same package. The converter accepts binary STL and DAE meshes. Choose a fresh output directory outside the input package.
+Place the description in `PACKAGE/urdf/`. Hybrid accepts mesh, box and cylinder visuals. Boxes and cylinders become binary STL files in the output package. Primitives without a material get a neutral gray material. Binary STL requires a named URDF material. Use package-relative references such as `package://cart_description/meshes/body.stl` and keep the assets in the same package. The converter accepts binary STL and DAE meshes. Choose a fresh output directory outside the input package.
 
 For static COLLADA meshes with embedded colors, install the optional reader in the same environment:
 
