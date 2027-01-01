@@ -5,6 +5,7 @@ The converter reads selected Gazebo system and sensor declarations from URDF or 
 | System or sensor | Input | Output or behavior |
 |---|---|---|
 | [DiffDrive](motion.md#diffdrive) | Forward and yaw velocity | Planar differential motion |
+| [MecanumDrive](motion.md#mecanumdrive) | Forward, lateral and yaw velocity | Omnidirectional body motion with command and odometry topic selection |
 | [VelocityControl](motion.md#velocitycontrol) | Forward, lateral and yaw velocity | Omnidirectional motion |
 | [OdometryPublisher](motion.md#odometrypublisher) | Integrated commands | Odometry and dynamic TF |
 | [PosePublisher](motion.md#posepublisher) | Desktop marker, or Spout with RGB-D | Observed pose in the VRChat world |

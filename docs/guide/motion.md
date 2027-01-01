@@ -19,6 +19,30 @@ Use one Gazebo drive plugin. The converter accepts the `gz::sim::systems::` and 
 
 Hybrid reads the topic names and accepts `geometry_msgs/msg/TwistStamped` with `linear.x` in m/s and `angular.z` in rad/s. Lateral commands are rejected. The avatar moves as a rigid body. Wheel geometry, contact forces and torque do not enter this calculation.
 
+## MecanumDrive
+
+Keep the [Gazebo MecanumDrive](https://gazebosim.org/api/sim/10/classgz_1_1sim_1_1systems_1_1MecanumDrive.html) declaration in the original URDF or Xacro. The converter selects `omni` automatically. Use the joint names and dimensions of your own base.
+
+```xml
+<gazebo>
+  <plugin filename="gz-sim-mecanum-drive-system" name="gz::sim::systems::MecanumDrive">
+    <front_left_joint>front_left_wheel_joint</front_left_joint>
+    <front_right_joint>front_right_wheel_joint</front_right_joint>
+    <back_left_joint>rear_left_wheel_joint</back_left_joint>
+    <back_right_joint>rear_right_wheel_joint</back_right_joint>
+    <wheel_separation>0.42</wheel_separation>
+    <wheelbase>0.50</wheelbase>
+    <wheel_radius>0.08</wheel_radius>
+    <topic>/cart/drive</topic>
+    <odom_topic>/cart/odom</odom_topic>
+  </plugin>
+</gazebo>
+```
+
+Hybrid reads `topic` and `odom_topic`. Set both explicitly to share names with Gazebo. Omitted fields keep the Hybrid defaults `cmd_vel` and `odom`, which differ from Gazebo's model-scoped defaults. Send `geometry_msgs/msg/TwistStamped` with positive X forward, positive Y left and positive yaw counterclockwise. All three components can be combined. The output is `nav_msgs/msg/Odometry`.
+
+The avatar uses planar body motion. Wheel joints, roller contact, dimensions, acceleration limits and custom TF settings are ignored. Review `compatibility.json` before driving. Select only one drive system in the expanded model. A conflicting `--drive differential` or a different `odom_topic` from OdometryPublisher fails conversion.
+
 ## VelocityControl
 
 Use `gz::sim::systems::VelocityControl` for omnidirectional bases. The `topic` field selects the command topic. Positive `linear.y` moves left in the robot frame. If the source has no supported drive plugin, `--drive omni` selects this mode. Plain descriptions without controller declarations default to differential drive with a diagnostic. If a model has an unrecognized simulator plugin or a ros2_control block and no recognized drive, explicitly specify `--drive differential` or `--drive omni`.

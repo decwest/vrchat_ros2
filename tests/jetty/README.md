@@ -127,6 +127,18 @@ The operator confirmed all four moves and the return to following after release.
 
 For a separate geometric check, use the last scan of each moving leg. Convert the nine central rays (−40° through +40°) to planar points and fit a line by orthogonal least squares. Choose the wall normal pointing forward. After reversing, turning left and turning right, its bearing was +4.299°, −25.699° and +4.378°, respectively. This implies turns of +29.998° and −30.076° relative to the wall. The central return increased from 1.0916 to 1.4917 m while reversing. The initial stationary scan was unavailable. The last changes were 0.75–0.77 s old at the stopped snapshots, so these are retrospective checks only. A single wall cannot establish absolute position or drift parallel to it.
 
+## MecanumDrive comparison
+
+After rebuilding both images, run the isolated bench with:
+
+```powershell
+docker run --rm --network none vrchat-ros2:jetty bash tests/jetty/mecanum.sh
+```
+
+The test reads Jetty's bundled `mecanum_drive.sdf` locally and removes visuals to avoid remote mesh downloads. It runs the four-wheel Gazebo system and copies the same plugin declaration into a minimal URDF for Hybrid conversion. This tests declaration reuse only. The converter still requires URDF or Xacro as input.
+
+The client sends identical body velocities to the two ROS endpoints. The Gazebo bridge uses Twist on a separate ROS topic while Hybrid uses TwistStamped on `/cart/drive`. Jetty wheel odometry and Hybrid integrated odometry are checked against the expected planar motion for left, right and combined X/Y/yaw commands. Each leg lasts approximately two seconds. The limits are 30 mm and 0.05 rad per leg to allow for scheduling and the different clocks. This test uses loopback, without a VRChat client or measured avatar pose.
+
 ## Shared ROS 2 interface
 
 The comparison client uses the same topic names and frame checks in both runs. Jetty uses simulation time. Hybrid uses the host clock and adds a readiness check. No shared world asset is required.

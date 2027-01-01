@@ -1,6 +1,10 @@
 """Describe the effective Hybrid conversion, without exporting plugin parameters."""
 
 
+DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni", "MecanumDrive": "omni"}
+ODOM_SYSTEMS = ("DiffDrive", "MecanumDrive", "OdometryPublisher")
+
+
 class Report:
     def __init__(self):
         self.entries = []
@@ -10,7 +14,7 @@ class Report:
         print(f"[{status}] {field}: {detail}")
 
     def ignored(self, field, node, reason):
-        if node.tag in ("wheel_radius", "wheel_separation", "update_rate", "samples", "resolution"):
+        if node.tag in ("wheel_radius", "wheel_separation", "wheelbase", "update_rate", "samples", "resolution"):
             reason = f"{(node.text or '').strip()} ({reason})"
         self.add("IGNORED", field, reason)
 
@@ -26,8 +30,8 @@ class Report:
             self.add("ADAPTED", name, "Hybrid implementation, no Gazebo library loaded")
             for child in node:
                 key = name + "." + child.tag
-                if ((child.tag == "topic" and name in ("DiffDrive", "VelocityControl")) or
-                        (child.tag == "odom_topic" and name in ("DiffDrive", "OdometryPublisher"))):
+                if ((child.tag == "topic" and name in DRIVES) or
+                        (child.tag == "odom_topic" and name in ODOM_SYSTEMS)):
                     self.add("SUPPORTED", key, (child.text or "").strip())
                 else:
                     self.ignored(key, child, "not used by the planar body controller")

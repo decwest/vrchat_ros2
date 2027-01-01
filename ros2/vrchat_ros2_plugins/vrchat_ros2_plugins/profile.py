@@ -4,13 +4,12 @@ import math
 import re
 import xml.etree.ElementTree as ET
 
-from .compatibility import Report
+from .compatibility import DRIVES, ODOM_SYSTEMS, Report
 from .velocity import DEFAULT_EXTENT, workspace_extent
 from .model import camera_from_urdf, scan_height
 from .scan import MAX_RANGE, MIN_RANGE, validate_scan
 
 
-DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni"}
 OPTICAL = "vrchat_camera_optical_frame"
 TARGETS = ("world", "self", "others")
 CAMERA_TOPICS = ("color/image_raw", "depth/image_raw", "color/camera_info",
@@ -293,10 +292,9 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent
 
     if motion:
         topic("command", systems[motion[0]], "topic")
-        if motion[0] == "DiffDrive":
-            topic("odom", systems["DiffDrive"], "odom_topic")
-    if "OdometryPublisher" in systems:
-        topic("odom", systems["OdometryPublisher"], "odom_topic")
+    for system in ODOM_SYSTEMS:
+        if system in systems:
+            topic("odom", systems[system], "odom_topic")
     selected = set()
     if lidar:
         mount, sensor = _sensor(robot, lidar, ("lidar", "gpu_lidar", "ray"))

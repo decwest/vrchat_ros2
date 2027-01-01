@@ -13,7 +13,7 @@ SOURCE = ROOT / "ros2/vrchat_ros2_examples/urdf/diffbot.urdf.xacro"
 sys.path.insert(0, str(ROOT / "tools"))
 from prepare_robot import prepare
 from vrchat_ros2_plugins.compatibility import Report
-from vrchat_ros2_plugins.profile import OPTICAL, configure
+from vrchat_ros2_plugins.profile import OPTICAL, configure, read_profile
 
 
 def camera():
@@ -37,6 +37,50 @@ def camera():
 
 
 class ConversionTest(unittest.TestCase):
+    def test_mecanum_topics(self):
+        for prefix in ("gz::sim::systems", "ignition::gazebo::systems"):
+            with self.subTest(prefix=prefix):
+                robot = camera()
+                robot.append(ET.fromstring(f"""<gazebo><plugin name="{prefix}::MecanumDrive">
+                  <topic>/cart/drive</topic><odom_topic>cart/odom</odom_topic>
+                  <wheelbase>0.42</wheelbase><front_left_joint>fl</front_left_joint>
+                  <max_linear_velocity>0.5</max_linear_velocity>
+                </plugin></gazebo>"""))
+                report = Report()
+                configure(robot, "Cart", report=report)
+                p = read_profile(robot)
+                self.assertEqual((p.drive, p.command, p.odom), ("omni", "/cart/drive", "cart/odom"))
+                status = {r["field"]: r["status"] for r in report.entries}
+                self.assertEqual(status["MecanumDrive"], "ADAPTED")
+                for key in ("topic", "odom_topic"):
+                    self.assertEqual(status["MecanumDrive." + key], "SUPPORTED")
+                for key in ("wheelbase", "front_left_joint", "max_linear_velocity"):
+                    self.assertEqual(status["MecanumDrive." + key], "IGNORED")
+
+    def test_mecanum_defaults(self):
+        robot = camera()
+        ET.SubElement(robot.find("gazebo"), "plugin", name="gz::sim::systems::MecanumDrive")
+        configure(robot, "Cart")
+        p = read_profile(robot)
+        self.assertEqual((p.drive, p.command, p.odom), ("omni", "cmd_vel", "odom"))
+
+    def test_mecanum_conflicts(self):
+        for conflict in ("MecanumDrive", "VelocityControl", "DiffDrive", "OdometryPublisher",
+                         "differential", "duplicate", "empty"):
+            with self.subTest(conflict=conflict), self.assertRaises(ValueError):
+                robot = camera()
+                g = robot.find("gazebo")
+                plugin = ET.SubElement(g, "plugin", name="gz::sim::systems::MecanumDrive")
+                ET.SubElement(plugin, "odom_topic").text = "/cart/odom"
+                if conflict == "duplicate":
+                    ET.SubElement(plugin, "odom_topic").text = "/cart/odom"
+                elif conflict == "empty":
+                    ET.SubElement(plugin, "topic").text = " "
+                elif conflict != "differential":
+                    other = ET.SubElement(g, "plugin", name="gz::sim::systems::" + conflict)
+                    ET.SubElement(other, "odom_topic").text = "/other/odom"
+                configure(robot, "Cart", drive="differential" if conflict == "differential" else None)
+
     def test_existing_frame_and_diagnostics(self):
         robot = camera()
         robot.append(ET.fromstring("""<gazebo><plugin name="gz::sim::systems::DiffDrive">
