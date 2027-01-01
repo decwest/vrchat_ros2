@@ -72,7 +72,24 @@ Compare changes in range on the straight segments. The center_m value is the las
 
 ## Phase 10.3 checks
 
-The isolated Jetty run measured 0.3915 m forward and 26.94° left against 0.4000 m and 30° of odometry. At startup the center cloud Z and image depth were both 2.32 m. A separate ROS 2 Hybrid run used synthetic OSC and RGB-D packets at a translated and rotated origin. This checks the ROS integration only. The live VRChat results below predate the shared frame and topic checks.
+The isolated Jetty run measured 0.3915 m forward and 26.94° left against 0.4000 m and 30° of odometry. At startup the center cloud Z and image depth were both 2.32 m. A separate ROS 2 Hybrid run used synthetic OSC and RGB-D packets at a translated and rotated origin. This checks the ROS integration only. See Phase 10.3.1 for the corresponding live VRChat test.
+
+## Phase 10.3.1 live PC VRChat check
+
+The existing local Diffbot avatar used the same prepared model as the new comparison build (verified after ignoring XML ordering). The same comparison client ran on both systems. These are single-run displacements relative to each starting pose, with different walls and clocks.
+
+| Measurement | Jetty 10.7 | Live Hybrid |
+| --- | ---: | ---: |
+| Forward odometry (m) | 0.4000 | 0.4005 |
+| Forward world displacement (m) | 0.3915 | 0.4005 |
+| Decrease in center depth (m) | 0.3915 | 0.4020 |
+| Left turn, odometry (°) | 30.00 | 30.02 |
+| Left turn, world pose (°) | 26.94 | 30.02 |
+| Matched center depth and cloud Z pairs | 420 | 417 |
+
+The operator confirmed forward and reverse motion, both turns and the return to following after release. All five stationary samples agreed between odometry and TF. The live shader pose after the return was 0.56 mm and 0.010° from the start. These are residuals from one run, not absolute accuracy guarantees. Two stationary checks found identical stamped messages on both pose topics (86 and 87 pairs). All five optical center samples projected back to (40, 30) within 0.01 pixel.
+
+Hybrid received 325 scans during motion. At the initial stop there was no fresh center hit. After the forward and reverse legs, the last finite laser readings were 2.226 and 2.626 m versus image depths of 2.166 and 2.566 m. The approximately 6 cm difference agrees with the longitudinal mount offset on a flat wall. The hits were already 0.76–0.77 s old at sampling, beyond the 0.25 s timeout. Do not treat them as simultaneous measurements or use them for clearance.
 
 ## Phase 10.2 observations
 
