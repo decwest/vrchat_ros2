@@ -20,7 +20,7 @@ flowchart LR
 | 項目 | 実験用ノードの契約 |
 | --- | --- |
 | 出力 | `/vrchat/pose`、[geometry_msgs/msg/PoseStamped](https://github.com/ros2/common_interfaces/blob/rolling/geometry_msgs/msg/PoseStamped.msg)、Sensor Data QoS |
-| 基準 | `header.frame_id = vrchat_world`。そのワールドのUnity座標 (X,Y,Z) をROSの (Z,−X,Y) に変換。単位はm |
+| 基準 | `header.frame_id = world`。そのワールドのUnity座標 (X,Y,Z) をROSの (Z,−X,Y) に変換。単位はm |
 | 向き | 前方ベクトルから平面のヨー角 ψ を算出。クォータニオンは (0,0,sin(ψ/2),cos(ψ/2))。高さは実測値を残す。ロール・ピッチの測定は対象外 |
 | 時刻 | `header.stamp` は受信ループで最新値を採用した時点のROS時刻。描画側の [`_VRChatTimeNetworkMs`](https://creators.vrchat.com/worlds/udon/vrc-graphics/vrchat-shader-globals/) は新旧の判定に使用。露光時刻やROS時刻への変換は行わない |
 | 未観測 | 読めない場合は配信を休止。直近の姿勢の再送、オドメトリの代入、Contactへの自動切り替えは行わない。利用側は最終受信からの経過時間を監視する |
@@ -30,7 +30,7 @@ flowchart LR
 
 1. 等倍のアバターを平面に置き、ブリッジが原点を固定してから機体が静止した状態で0.5秒以上待ちます。観測の欠落や固定直後の過渡状態に注意します。
 2. 同じ停止区間から観測の初期姿勢 `W0` とオドメトリの初期姿勢 `O0` を別々に記録します。移動量は平面剛体変換 `inverse(W0) × W(t)` と `inverse(O0) × O(t)` で比較します。[相対姿勢の計算](../ros2/vrchat_ros2_plugins/vrchat_ros2_plugins/pose.py)では初期ヨー角も取り除きます。
-3. 実験者だけが移動する場合は、基準を更新せず `vrchat_world` 内の静止を検査します。再固定、アバター変更、スケール変更、別ワールドへの移動では試行を分けます。シェーダーだけではこれらの境界を自動判定できません。読み取りと受信ノードを再起動してください。
+3. 実験者だけが移動する場合は、基準を更新せず `world` 内の静止を検査します。再固定、アバター変更、スケール変更、別ワールドへの移動では試行を分けます。シェーダーだけではこれらの境界を自動判定できません。読み取りと受信ノードを再起動してください。
 
 `/ground_truth/pose` は今後の設計候補です。自動で試行を区切る仕組み、配信停止を検知する仕組み、ワールド間の再現性を確認するまでは評価用の名前で使います。
 

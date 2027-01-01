@@ -13,6 +13,7 @@ from simulation_interfaces.srv import (
 
 from vrchat_ros2_plugins.lifecycle import Session, State, service_prefix
 from vrchat_ros2_plugins.pose import Pose
+from .entities import RobotEntity
 from .node import AvatarLink
 from .osc import PREFIX, packet, receive
 from .velocity_control import Controller
@@ -39,6 +40,7 @@ class Simulation(AvatarLink, Controller):
         self.create_service(GetSimulationState, self.prefix + "get_simulation_state", self.get_state)
         self.create_service(SetSimulationState, self.prefix + "set_simulation_state", self.set_state)
         self.create_service(ResetSimulation, self.prefix + "reset_simulation", self.reset)
+        self.entity = RobotEntity(self)
         self.last_status = None
         self.since = self.get_clock().now().nanoseconds
         self.arm(time.monotonic())
@@ -50,6 +52,10 @@ class Simulation(AvatarLink, Controller):
             self.get_logger().warning(str(exc), throttle_duration_sec=2.)
 
     def arm(self, now):
+        self.pose_watermark = 0
+        self.pending_pose = None
+        self.await_placement_send = False
+        self.entity.clear()
         self.session.stop(now)
         self.session.pause(now)
         self.since = self.get_clock().now().nanoseconds
@@ -59,6 +65,9 @@ class Simulation(AvatarLink, Controller):
         self.send_flag("OSC", False)
 
     def release(self, now, reason=""):
+        self.pending_pose = None
+        self.await_placement_send = False
+        self.entity.clear()
         self.session.stop(now, reason)
         self.rays.clear()
         self.locked = self.in_bounds = False
@@ -94,10 +103,28 @@ class Simulation(AvatarLink, Controller):
         return stamp > self.since and 0 <= self.get_clock().now().nanoseconds - stamp < self.session.timeout * 1e9
 
     def observe(self, msg):
-        if msg.header.frame_id != "vrchat_world" or not self.fresh(msg):
+        if self.await_placement_send or msg.header.frame_id != "world" or not self.fresh(msg):
             return
+        stamp = self.stamp(msg)
         p, q = msg.pose.position, msg.pose.orientation
-        self.session.observe(time.monotonic(), Pose(p.x, p.y, 2 * math.atan2(q.z, q.w)))
+        if (not all(map(math.isfinite, (p.x, p.y, p.z))) or q.x != 0. or q.y != 0.
+                or not math.isclose(math.hypot(q.z, q.w), 1., abs_tol=1e-6)
+                or stamp <= self.pose_watermark):
+            return
+        self.pose_watermark = stamp
+        self.pending_pose = msg
+
+    def publish_world(self, odom, now):
+        # A single executor commits the observation and TF in the same odometry tick.
+        # Never expose an observation newer than the last odom -> base_footprint.
+        msg = self.pending_pose
+        if msg is not None and self.stamp(msg) <= self.stamp(odom):
+            self.pending_pose = None
+            p, q = msg.pose.position, msg.pose.orientation
+            pose = Pose(p.x, p.y, 2 * math.atan2(q.z, q.w))
+            if self.fresh(msg) and self.session.observe(now, pose, p.z):
+                self.entity.update(msg, self.stamp(msg))
+        self.entity.broadcast(odom.header.stamp, now)
 
     def depth(self, msg):
         if (not self.fresh(msg) or msg.encoding != "32FC1" or msg.is_bigendian or
@@ -135,14 +162,18 @@ class Simulation(AvatarLink, Controller):
                 self.requested = True
                 self.request_at = now + 1.
             return
+        self.publish_world(odom, now)
         self.on_pose(odom)
+        if self.await_placement_send and self.in_bounds:
+            self.since = self.get_clock().now().nanoseconds
+            self.await_placement_send = False
         self.publish_scan(now)
 
     def features(self, request, response):
         f = SimulatorFeatures
         response.features.features = [f.SIMULATION_STATE_GETTING, f.SIMULATION_STATE_SETTING,
                                       f.SIMULATION_STATE_PAUSE, f.SIMULATION_RESET,
-                                      f.SIMULATION_RESET_STATE]
+                                      f.SIMULATION_RESET_STATE, *self.entity.features()]
         return response
 
     def get_state(self, request, response):
@@ -175,15 +206,21 @@ class Simulation(AvatarLink, Controller):
             response.result.error_message = "VRChat itself cannot be controlled by this service"
         return response
 
+    def place(self, target):
+        self.pending_pose = None
+        self.await_placement_send = self.session.pose_required
+        self.entity.clear()
+        self.session.place(time.monotonic(), target)
+        self.rays.clear()
+        self.since = self.get_clock().now().nanoseconds
+
     def reset(self, request, response):
         if request.scope not in (request.SCOPE_DEFAULT, request.SCOPE_ALL, request.SCOPE_STATE):
             response.result.result = Result.RESULT_FEATURE_UNSUPPORTED
             response.result.error_message = "Only robot state is simulated"
         else:
             if self.session.state != State.STOPPED:
-                self.session.reset(time.monotonic())
-                self.rays.clear()
-                self.since = self.get_clock().now().nanoseconds
+                self.place(Pose(0., 0., 0.))
             response.result.result = Result.RESULT_OK
         return response
 
@@ -197,6 +234,9 @@ class Simulation(AvatarLink, Controller):
         if not issue and s.camera and not s.center:
             d.message = "ready, center depth unavailable"
 
+        if not issue and self.control.workspace_limited:
+            d.level = DiagnosticStatus.WARN
+            d.message = "workspace limit reached"
         status = (s.state.name, d.message)
         if status != self.last_status:
             self.get_logger().info(f"{self.prefix} {s.state.name} - {d.message}")
@@ -206,7 +246,11 @@ class Simulation(AvatarLink, Controller):
             return f"{now - stamp:.3f}" if math.isfinite(stamp) else "unavailable"
 
         values = dict(state=s.state.name, ready=str(not issue), external=str(s.external),
-                      last_fault=s.fault, lock_age_s=age(s.lock_at))
+                      drive=self.control.drive, command_topic=self.command_sub.topic_name,
+                      last_fault=s.fault, lock_age_s=age(s.lock_at),
+                      position_sync="split" if self.split else "single",
+                      workspace_extent_m=str(self.control.extent),
+                      workspace_limited=str(self.control.workspace_limited))
         if self.scan_pub is not None:
             latest, statistics = self.rays.statistics(now)
             values["scan_age_s"] = age(latest)

@@ -5,11 +5,13 @@ from pathlib import Path
 import socket
 import sys
 import time
+import xml.etree.ElementTree as ET
 
 for package in ('vrchat_ros2_bridge', 'vrchat_ros2_plugins'):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ros2' / package))
 
 from vrchat_ros2_bridge.osc import EXTENT, PREFIX, messages, packet, pose_packets
+from vrchat_ros2_plugins.profile import read_profile
 from vrchat_ros2_plugins.velocity import STOP, VelocityControl
 
 # Seconds, forward m/s, left m/s, CCW rad/s. Never depend on receiving a release.
@@ -23,8 +25,9 @@ MENU = PREFIX + 'Pilot_'
 
 
 class Pilot:
-    def __init__(self, now):
-        self.drive = VelocityControl(now, EXTENT)
+    def __init__(self, now, extent=EXTENT, split=False):
+        self.split = split
+        self.drive = VelocityControl(now, extent)
         self.fixed = False
         self.end = now
         self.active = None
@@ -51,7 +54,7 @@ class Pilot:
         if key == 'Follow':
             self.fixed = False
             self.active = None
-            self.drive = VelocityControl(now, EXTENT)
+            self.drive = VelocityControl(now, self.drive.extent)
         elif key == 'Stop':
             self.stop(now)
         elif key == 'Anchor':
@@ -62,7 +65,7 @@ class Pilot:
             x, y, yaw = self.drive.pose
             x += duration*(vx*math.cos(yaw) - vy*math.sin(yaw))
             y += duration*(vx*math.sin(yaw) + vy*math.cos(yaw))
-            if max(abs(x), abs(y)) > EXTENT + 1e-8:
+            if max(abs(x), abs(y)) > self.drive.extent + 1e-8:
                 return 'Limit'
             self.active, self.end = key, now+duration
             self.drive.command(now, vx, vy, w)
@@ -101,12 +104,13 @@ class Pilot:
 
     def output(self):
         if self.fixed:
-            return pose_packets(*self.drive.pose, compensate=True)
-        return (packet('X', 0.), packet('Z', 0.), packet('Yaw', 0.), packet('Lock', False))
+            return pose_packets(*self.drive.pose, compensate=True, extent=self.drive.extent, split=self.split)
+        fine = (packet('XFine', 0.), packet('ZFine', 0.)) if self.split else ()
+        return (*fine, packet('X', 0.), packet('Z', 0.), packet('Yaw', 0.), packet('Lock', False))
 
 
-def run(rx, tx, target):
-    pilot = Pilot(time.monotonic())
+def run(rx, tx, target, extent=EXTENT, split=False):
+    pilot = Pilot(time.monotonic(), extent, split)
     print("Pilot ready | Robot menu > 固定・実演 > 固定 | Ctrl+C: release and exit", flush=True)
     release_until = time.monotonic()+.35
     try:
@@ -142,7 +146,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--listen', type=int, default=9001)
     parser.add_argument('--send', type=int, default=9000)
+    parser.add_argument('--model', type=Path, help="Prepared avatar URDF for workspace scaling")
     args = parser.parse_args()
+    profile = read_profile(ET.parse(args.model).getroot()) if args.model else None
+    extent = profile.workspace_extent if profile else EXTENT
+    print(f"Pilot workspace +/-{extent:g} m per axis")
     if args.listen == args.send:
         parser.error("Use separate ports")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as rx, socket.socket(
@@ -150,7 +158,7 @@ def main():
         rx.bind(('127.0.0.1', args.listen))
         rx.setblocking(False)
         try:
-            run(rx, tx, ('127.0.0.1', args.send))
+            run(rx, tx, ('127.0.0.1', args.send), extent, bool(profile and profile.split_position))
         except KeyboardInterrupt:
             pass
 

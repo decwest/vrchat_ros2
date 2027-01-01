@@ -32,7 +32,8 @@ Prefer to do it yourself? Follow the steps below. Use [setup diagnostics](docs/g
 |---|---|
 | Standalone drive | PC VRChat and the built Hybrid avatar. You can close Unity. No Python, ROS 2, Docker or headset is needed. |
 | ROS 2 control and OSC LiDAR | PC VRChat with OSC, Windows Python, the prepared URDF and Docker Desktop with WSL 2 and Linux containers. ROS 2 runs inside the image. |
-| Shader pose and RGB-D | Add VRChat Spout Stream and Windows SpoutGL. RGB-D also uses NumPy. |
+| [World pose](docs/guide/motion.md#posepublisher) without RGB-D | PC desktop mode with Python `mss`. Keep the 64 × 16 marker visible. |
+| RGB-D with world pose | Add VRChat Spout Stream, Windows SpoutGL and NumPy. |
 | RViz2 | Add WSLg, Docker Desktop integration for the default WSL distribution and the RViz2 image. |
 
 You can build and inspect containers from the WSL Docker CLI when it shares the Desktop engine. The launcher still uses the Windows CLI. A separate Docker Engine inside WSL is unverified for live VRChat sessions. See [Requirements and Docker options](docs/guide/requirements.md) for versions and an engine check.
@@ -52,7 +53,7 @@ Have a Gazebo model? [Prepare your own URDF or Xacro](docs/guide/robots.md#your-
 
 ## Documentation
 
-[Plugin catalog](docs/guide/catalog.md) · [Motion and odometry](docs/guide/motion.md) · [Sensor topics](docs/guide/sensors.md) · [Observation targets](docs/guide/visibility.md) · [Experiments](docs/guide/experiments.md) · [Troubleshooting](docs/guide/troubleshooting.md)
+[Plugin catalog](docs/guide/catalog.md) · [Motion and odometry](docs/guide/motion.md) · [World TF and entities](docs/guide/session.md#world-tf-and-entities) · [World placement](docs/guide/session.md#place-the-robot-in-world) · [Drive to a world goal](docs/guide/session.md#drive-to-a-world-goal) · [Waypoint patrol](docs/guide/session.md#patrol-world-waypoints) · [Sensor topics](docs/guide/sensors.md) · [Observation targets](docs/guide/visibility.md) · [Experiments](docs/guide/experiments.md) · [Troubleshooting](docs/guide/troubleshooting.md)
 
 Build the searchable English manual from the repository root with Python 3.12 in PowerShell.
 
@@ -68,7 +69,7 @@ Start-Process docs/_build/html/index.html
 
 ROS 2 Lyrical is the primary development target. CI exercises Lyrical, Jazzy and Humble with simulated peers. Live VRChat tests are separate. The local SDK test avatar is visible only to its wearer. Other participants need the wearer to use an uploaded avatar.
 
-The robot moves within ±5 m on each planar axis from its anchor. It has no physical collision response. Treat missing sensor data as unknown. Standalone control refers to avatar-only operation on PC VRChat. A native Quest build is outside the current scope.
+The default travel limit is ±5 m per planar axis from the starting pose. Set [the workspace](docs/guide/motion.md#workspace) when preparing a Hybrid model. It has no physical collision response. Treat missing sensor data as unknown. Standalone control refers to avatar-only operation on PC VRChat. A native Quest build is outside the current scope.
 
 ## License
 

@@ -4,6 +4,7 @@ Shader "VRChatROS2/PoseGrid"
 {
     Properties
     {
+        _Compact ("Compact desktop marker", Float) = 0
         _Handheld ("Handheld camera only", Float) = 0
     }
     SubShader
@@ -19,7 +20,7 @@ Shader "VRChatROS2/PoseGrid"
             #include "UnityCG.cginc"
 
             float _VRChatCameraMode, _VRChatMirrorMode, _VRChatFaceMirrorMode;
-            float _Handheld;
+            float _Handheld, _Compact;
             uint _VRChatTimeNetworkMs;
 
             struct Varyings
@@ -33,8 +34,8 @@ Shader "VRChatROS2/PoseGrid"
             Varyings vert(appdata_base v)
             {
                 Varyings o;
-                // 32 columns, 8 rows, 4 pixels per bit, 8 pixels from top left.
-                float2 pixels = 8 + v.texcoord.xy * float2(128, 32);
+                // 32 columns, 8 rows, 2 or 4 pixels per bit, 8 pixels from top left.
+                float2 pixels = 8 + v.texcoord.xy * float2(32, 8) * (_Compact > 0.5 ? 2 : 4);
                 float2 ndc = pixels / _ScreenParams.xy * float2(2, -2) + float2(-1, 1);
                 o.pos = float4(ndc.x, ndc.y * _ProjectionParams.x, 0.5, 1);
                 o.uv = v.texcoord.xy;

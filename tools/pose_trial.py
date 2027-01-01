@@ -14,6 +14,7 @@ for pkg in ("vrchat_ros2_bridge", "vrchat_ros2_plugins"):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ros2" / pkg))
 
 from vrchat_ros2_bridge import osc
+from vrchat_ros2_plugins.velocity import workspace_extent
 from vrchat_ros2_plugins.pose import CONTACT_FIELDS, Pose, contact_pose, decode_grid
 
 
@@ -40,7 +41,7 @@ class GridReader:
         point = wintypes.POINT(8, 8)
         if self.user.IsIconic(self.window) or not self.user.ClientToScreen(self.window, ctypes.byref(point)):
             return "unavailable", None
-        corners = [(0, 0), (127, 0), (0, 31), (127, 31)]
+        corners = [(x, y) for x in (0, min(width, 128) - 1) for y in (0, min(height, 32) - 1)]
         if height > 32:
             corners.extend((x, y) for x in (0, 80, 159, 320, width - 1)
                            for y in (152, 212, 272, height - 1))
@@ -129,7 +130,7 @@ def trajectory(t, checkpoints=False):
     return None
 
 
-def record(reader, writer, sock, observe, checkpoints=False, compensate=False):
+def record(reader, writer, sock, observe, checkpoints=False, compensate=False, extent=osc.EXTENT, split=False):
     target = ("127.0.0.1", 9000)
     contacts = Contacts()
     empty = ("", "", "")
@@ -158,7 +159,7 @@ def record(reader, writer, sock, observe, checkpoints=False, compensate=False):
                 if contacts.changed:
                     raise RuntimeError("Avatar changed. Restart the trial with a new reference.")
                 sent_yaw = osc.compensate_yaw(cmd.yaw) if compensate else cmd.yaw
-                for packet in osc.pose_packets(cmd.x, cmd.y, sent_yaw):
+                for packet in osc.pose_packets(cmd.x, cmd.y, sent_yaw, extent=extent, split=split):
                     sock.sendto(packet, target)
             else:
                 if t >= observe:
@@ -208,7 +209,12 @@ def main():
     modes.add_argument("--checkpoints", action="store_true",
                        help="place the local robot at static test poses including the +/-5 m corners")
     modes.add_argument("--observe", type=float, metavar="SECONDS", help="passive shader-only capture")
+    parser.add_argument("--position-sync", choices=("single", "split"), default="single")
+    parser.add_argument("--workspace-extent", type=workspace_extent, default=osc.EXTENT,
+                        help="Match the avatar build in metres per axis")
     args = parser.parse_args()
+    if args.observe is None and args.workspace_extent < (5 if args.checkpoints else 1):
+        parser.error("Workspace too small for this trajectory")
     if args.observe is not None and not (math.isfinite(args.observe) and args.observe > 0):
         parser.error("--observe must be finite and positive")
     if args.observe is not None and args.compensate_yaw:
@@ -218,7 +224,8 @@ def main():
         writer = csv.writer(stream)
         if args.drive or args.checkpoints:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                record(reader, writer, sock, 0, args.checkpoints, args.compensate_yaw)
+                record(reader, writer, sock, 0, args.checkpoints, args.compensate_yaw, args.workspace_extent,
+                       args.position_sync == "split")
         else:
             record(reader, writer, None, args.observe)
 

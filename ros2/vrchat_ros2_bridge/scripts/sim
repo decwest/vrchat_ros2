@@ -1,23 +1,57 @@
 #!/usr/bin/env python3
 """Convenience client for standard simulation services."""
 import argparse
+from collections import deque
+import signal
+import math
 import time
 
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray
 from simulation_interfaces.msg import Result, SimulationState
-from simulation_interfaces.srv import GetSimulationState, ResetSimulation, SetSimulationState
-from vrchat_ros2_plugins.lifecycle import service_prefix
+from simulation_interfaces.srv import (
+    GetEntityState, GetSimulationState, ResetSimulation, SetEntityState, SetSimulationState)
+from vrchat_ros2_plugins.lifecycle import POSITION_TOLERANCE, YAW_TOLERANCE, service_prefix
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status"])
+    parser.add_argument("action", choices=["play", "pause", "stop", "reset", "status", "place", "goto", "patrol"])
+    parser.add_argument("target", nargs="*", help="place or goto: ENTITY X_M Y_M YAW_RAD in world, patrol: ENTITY ROUTE.csv")
     parser.add_argument("--namespace", type=service_prefix, default="/vrchat")
+    parser.add_argument("--laps", type=int, help="Passes through a patrol CSV (default 1)")
     args = parser.parse_args()
-    rclpy.init(args=[])
+    if args.laps is not None and (args.action != "patrol" or args.laps < 1):
+        parser.error("--laps requires patrol and a positive count")
+    if args.action in ("place", "goto"):
+        if len(args.target) != 4:
+            parser.error(f"{args.action} requires ENTITY X_M Y_M YAW_RAD")
+        try:
+            x, y, yaw = map(float, args.target[1:])
+        except ValueError:
+            parser.error("Expected numeric world coordinates and yaw in radians")
+        if not all(map(math.isfinite, (x, y, yaw))):
+            parser.error("Coordinates and yaw must be finite")
+    elif args.action == "patrol":
+        from vrchat_ros2_plugins.go_to import read_route
+        if len(args.target) != 2:
+            parser.error("patrol requires ENTITY ROUTE.csv")
+        try:
+            with open(args.target[1], encoding="utf-8-sig", newline="") as stream:
+                goals = read_route(stream)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.target:
+        parser.error("Only place, goto and patrol take a target")
+    if args.action in ("goto", "patrol"):
+        # Keep ROS alive during Ctrl+C cleanup so the final stop can be delivered.
+        from rclpy.signals import SignalHandlerOptions
+        rclpy.init(args=[], signal_handler_options=SignalHandlerOptions.NO)
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+    else:
+        rclpy.init(args=[])
     n = rclpy.create_node("vrchat_sim_client")
-    reports = []
+    reports = deque(maxlen=1)
 
     def receive(msg):
         reports.extend(d for d in msg.status if d.name == "vrchat_ros2/session"
@@ -51,8 +85,52 @@ def main():
         if response.result.result not in (Result.RESULT_OK, response.ALREADY_IN_TARGET_STATE):
             raise SystemExit(response.result.error_message or "Transition failed")
 
+    def place(name):
+        query = GetEntityState.Request(entity=name)
+        current = call(GetEntityState, "get_entity_state", query)
+        if current.result.result != Result.RESULT_OK:
+            raise SystemExit(current.result.error_message)
+        req = SetEntityState.Request(entity=name)
+        if hasattr(req, "set_pose"):
+            req.set_pose = True
+        req.state.header.frame_id = "world"
+        p, q = req.state.pose.position, req.state.pose.orientation
+        p.x, p.y, p.z = x, y, current.state.pose.position.z
+        q.z, q.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        response = call(SetEntityState, "set_entity_state", req)
+        if response.result.result != Result.RESULT_OK:
+            raise SystemExit(response.result.error_message)
+        deadline = time.monotonic() + 5.
+        while time.monotonic() < deadline:
+            result = call(GetEntityState, "get_entity_state", query)
+            if result.result.result == Result.RESULT_OK:
+                pose = result.state.pose
+                observed = 2 * math.atan2(pose.orientation.z, pose.orientation.w)
+                if (math.hypot(pose.position.x - x, pose.position.y - y) <= POSITION_TOLERANCE
+                        and abs(math.remainder(observed - yaw, math.tau)) <= YAW_TOLERANCE):
+                    print(f"Observed {name} in world: x={pose.position.x:.4f} m, "
+                          f"y={pose.position.y:.4f} m, yaw={observed:.4f} rad")
+                    return
+            elif result.result.result != Result.RESULT_INCORRECT_STATE:
+                raise SystemExit(result.result.error_message)
+            time.sleep(.05)
+        raise SystemExit("Placement accepted but unconfirmed. Check sim status or reset.")
+
     try:
-        if args.action == "reset":
+        if args.action in ("goto", "patrol"):
+            from vrchat_ros2_bridge.go_to import drive_route
+            from vrchat_ros2_plugins.pose import Pose
+            if args.action == "goto":
+                goals = [Pose(x, y, yaw)]
+            try:
+                drive_route(n, args.namespace, args.target[0], goals, args.laps or 1)
+            except KeyboardInterrupt:
+                raise SystemExit("Drive cancelled")
+            except (RuntimeError, ValueError) as exc:
+                raise SystemExit(str(exc))
+        elif args.action == "place":
+            place(args.target[0])
+        elif args.action == "reset":
             response = call(ResetSimulation, "reset_simulation", ResetSimulation.Request())
             if response.result.result != Result.RESULT_OK:
                 raise SystemExit(response.result.error_message)

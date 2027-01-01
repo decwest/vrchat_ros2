@@ -15,7 +15,7 @@ Replace `../AvatarTest` with your Unity project root. Use `--editor "D:/Unity/Ed
 |---|---|---|
 | `--ros` | Before a [ROS session](session.md) | WSL 2 distribution, Docker Linux engine, desktop image and local UDP bindings on Windows |
 | `--ros --image vrchat-ros2:rviz` | Before RViz2 | Checks the RViz image instead of the desktop image |
-| `--spout` or `--spout NAME` | Camera or pose builds | Lists senders through SpoutGL and checks for the selected name, default `VRCSender1` |
+| `--spout` or `--spout NAME` | RGB-D or legacy Spout builds | Lists senders through SpoutGL and checks for the selected name, default `VRCSender1` |
 | `--session` | During a trusted local session | Runs `sim status` in the default `vrchat-ros2` container and reports readiness and available feedback ages |
 
 A sender can be present without decodable frames. A UDP binding does not identify the sender. Verify the avatar and drive visually. For a custom container or namespace, use the status command printed by the launcher. See [troubleshooting](troubleshooting.md).

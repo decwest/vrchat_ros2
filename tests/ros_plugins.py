@@ -54,7 +54,9 @@ def check(path):
                        and (not p.camera or (len(depth_scans) >= 3 and
                             any(i.header.stamp == s.header.stamp
                                 for i in images[-10:] for s in depth_scans[-10:])))
-                       and osc.get(PREFIX + "Z", 0.) > 0):
+                       and osc.get(PREFIX + "Z", 0.) > 0
+                       and any(math.isclose(osc[PREFIX + "Z"] * p.workspace_extent, o.pose.pose.position.x,
+                                            abs_tol=1e-5) for o in odom[-20:])):
                 if time.monotonic() > deadline or process.poll() is not None:
                     raise TimeoutError((len(odom), len(scans), len(images), osc))
                 tick += 1
@@ -105,7 +107,7 @@ if __name__ == "__main__":
             path = Path(sys.argv[1])
         else:
             robot = castella()
-            configure(robot, "Demo", lidar="right", rgbd="front")
+            configure(robot, "Demo", lidar="right", rgbd="front", extent=100.)
             path = Path(folder) / "demo.urdf"
             ET.ElementTree(robot).write(path, encoding="utf-8")
         check(path)

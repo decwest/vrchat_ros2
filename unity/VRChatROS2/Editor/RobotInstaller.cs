@@ -136,6 +136,8 @@ namespace Decwest.VRChatROS2
                 Transform laser, body;
                 string label = "Robot";
                 bool lateral = true;
+                float extent = 5f;
+                bool split = false;
                 Urdf.CameraSpec spec;
                 int lidarTargets = World, rgbdTargets = World;
                 if (castella || syncOnly)
@@ -150,9 +152,20 @@ namespace Decwest.VRChatROS2
                         if (string.IsNullOrWhiteSpace(label) || (drive != "omni" && drive != "differential"))
                             throw new FormatException("Invalid vrchat menu or drive profile.");
                         lateral = drive == "omni";
+                        string sync = (string)profile.Attribute("position_sync") ?? "single";
+                        if (sync != "single" && sync != "split")
+                            throw new FormatException("position_sync must be single or split.");
+                        split = sync == "split";
+                        extent = Urdf.Number((string)profile.Attribute("workspace_extent") ?? "5");
+                        if (extent < .01f || extent > 200f)
+                            throw new FormatException("workspace_extent must be 0.01..200 metres per axis.");
                         if (hybrid)
                         {
-                            measurePose = spout = (string)profile.Attribute("pose") == "spout";
+                            var transport = (string)profile.Attribute("pose");
+                            if (transport != null && transport != "desktop" && transport != "spout")
+                                throw new FormatException("Unknown pose transport.");
+                            measurePose = transport != null;
+                            spout = transport == "spout";
                             camera = profile.Attribute("camera") != null;
                             lidarTargets = Targets((string)profile.Attribute("lidar_targets"), profile.Attribute("laser") != null);
                             rgbdTargets = Targets((string)profile.Attribute("rgbd_targets"), camera);
@@ -180,9 +193,9 @@ namespace Decwest.VRChatROS2
                     body = yaw.Find("base_link");
                 }
                 var fx = new RobotFx(clone, folder);
-                fx.Axis(x, "X", hybrid);
-                fx.Axis(z, "Z", hybrid);
-                fx.Axis(yaw, "Yaw", hybrid);
+                fx.Axis(x, "X", hybrid, extent, split);
+                fx.Axis(z, "Z", hybrid, extent, split);
+                fx.Axis(yaw, "Yaw", hybrid, extent);
                 fx.Anchor(anchor, hybrid);
                 for (int i = 0; i < rayCount; i++)
                 {
@@ -199,12 +212,12 @@ namespace Decwest.VRChatROS2
                     fx.Parameter(prefix + "_Ratio", false);
                 }
                 if (measurePose || camera)
-                    PoseProbe.Install(body, origin, fx, folder, spec, spout);
+                    PoseProbe.Install(body, origin, fx, folder, spec, spout, extent, hybrid && !spout);
                 if (pilot)
                 {
                     clone.name = original.name + " (ROS 2 " + label + (hybrid ? " Hybrid)" : " Pilot)");
                     PilotMenu.Add(clone, fx, folder, hybrid, label, lateral);
-                    if (hybrid) fx.HybridControls(lateral);
+                    if (hybrid) fx.HybridControls(lateral, extent);
                 }
                 fx.Save();
                 Undo.RegisterCreatedObjectUndo(clone.gameObject, "Create ROS 2 Test Avatar");

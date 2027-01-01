@@ -5,7 +5,7 @@
 | 観測 | 状態 | ROS 2に渡すもの |
 | --- | --- | --- |
 | 前方の2D距離 | diffbotで動作確認済み | `/scan`、`laser_link` |
-| VRChat内での機体の位置・姿勢 | [2方式の比較](pose_results.md)からシェーダーを採用 | [PosePublisher](pose_publisher.md)から `/vrchat/pose`、`vrchat_world` |
+| VRChat内での機体の位置・姿勢 | [2方式の比較](pose_results.md)からシェーダーを採用 | [PosePublisher](pose_publisher.md)から `/vrchat/pose`、`world` |
 | RGB・深度 | [80 × 60 pxで走行試験済み](camera_trial.md) | `Image`、`CameraInfo`。[光学フレームのTFと色付き点群](points.md)も利用可能 |
 | プレイヤー観測 | PR2のローカル試験版で装着者を観測。別参加者と全周は未検証 | [静止・横切り試験](#pr2での装着者の観測) |
 

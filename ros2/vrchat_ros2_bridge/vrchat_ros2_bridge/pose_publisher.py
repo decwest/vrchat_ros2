@@ -60,6 +60,7 @@ class PosePublisher(Node):
         self.sock.bind((host, port))
         self.sock.setblocking(False)
         self.last = None
+        self.world_pub = self.create_publisher(PoseStamped, "world/pose", qos_profile_sensor_data)
         self.pose_pub = self.create_publisher(PoseStamped, "vrchat/pose", qos_profile_sensor_data)
         self.assembler = Assembler()
         self.enable_camera = self.declare_parameter("enable_camera", True).value
@@ -100,11 +101,12 @@ class PosePublisher(Node):
         sample, rgb, depth = latest
         pose = PoseStamped()
         pose.header.stamp = self.get_clock().now().to_msg()
-        pose.header.frame_id = "vrchat_world"
+        pose.header.frame_id = "world"
         pos, rot = pose.pose.position, pose.pose.orientation
         pos.x, pos.y, pos.z = sample.pose.x, sample.pose.y, sample.height
         rot.z, rot.w = math.sin(sample.pose.yaw / 2), math.cos(sample.pose.yaw / 2)
         self.pose_pub.publish(pose)
+        self.world_pub.publish(pose)
         if not self.enable_camera or not rgb:
             return
         scale = 2 if len(rgb) == 4 * RGB_BYTES else 1

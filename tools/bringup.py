@@ -49,11 +49,13 @@ def commands(model, profile, image, name, namespace, spout, *, rviz=False, panel
         flags.extend(["-v", f"{model}:{target}:ro"])
     reader = None
     if profile.pose:
-        if not spout.strip():
+        if not profile.desktop_pose and not spout.strip():
             raise ValueError("Select a Spout sender")
         flags.extend(["-p", "127.0.0.1:9010:9010/udp"])
         reader = [sys.executable, "-u", str(TOOLS / "shader_stream.py"), "--urdf", str(model),
-                  "--spout", spout, "--publish", "9010"]
+                  "--publish", "9010"]
+        if not profile.desktop_pose:
+            reader.extend(["--spout", spout])
     launch = ["ros2", "launch", "vrchat_ros2_examples", "vrchat.launch.py",
               "model_file:=" + target, "osc_host:=host.docker.internal", "listen_host:=0.0.0.0",
               "service_namespace:=" + service_prefix(namespace).rstrip("/")]
@@ -74,8 +76,12 @@ def run(args):
     create, reader = commands(model, profile, image, args.name, args.namespace, args.spout,
                               rviz=args.rviz, panel=args.rviz_panel,
                               depth_scan_height=args.depth_scan_height)
+    sender = args.spout if reader and not profile.desktop_pose else "off"
     print(f"{model.name} ({profile.drive}), OSC relay 9001 -> 19001, "
-          f"Spout: {args.spout if reader else 'off'}", flush=True)
+          f"workspace +/-{profile.workspace_extent:g} m per axis, "
+          f"position sync: {'split' if profile.split_position else 'single'}, Spout: {sender}", flush=True)
+    if profile.desktop_pose:
+        print("Pose: VRChat desktop, 64x16 at (8, 8). Keep the top left visible.", flush=True)
     if args.dry_run:
         if profile.laser:
             print(f"{profile.scan}: {profile.scan_min}..{profile.scan_max} m, TTL {profile.scan_ttl} s")
@@ -88,9 +94,11 @@ def run(args):
             if cmd:
                 print(subprocess.list2cmdline(cmd))
         return 0
-    if reader:
-        if sys.platform != "win32":
-            raise RuntimeError("Run bringup.py in Windows Python for Spout")
+    if reader and sys.platform != "win32":
+        raise RuntimeError("Run bringup.py in Windows Python for sensor capture")
+    if profile.desktop_pose:
+        import mss
+    elif reader:
         import SpoutGL
         if profile.camera:
             import numpy
@@ -117,7 +125,7 @@ def run(args):
 
             def running():
                 if sensor and sensor.poll() is not None:
-                    raise RuntimeError("Spout reader exited. Stopping simulation.")
+                    raise RuntimeError("Sensor reader exited. Stopping simulation.")
                 return container.poll() is None
 
             print(f"Container {args.name}. Wait for PAUSED and ready before play.", flush=True)

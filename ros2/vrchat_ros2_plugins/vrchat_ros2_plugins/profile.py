@@ -1,13 +1,16 @@
 """Translate a subset of Gazebo Sim declarations into a rigid avatar profile."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import math
 import re
 import xml.etree.ElementTree as ET
 
+from .compatibility import DRIVES, LIMITED_DRIVES, ODOM_SYSTEMS, Report
+from .limits import LIMIT_TAGS, read_limits, resolve_limits
+from .velocity import DEFAULT_EXTENT, workspace_extent
 from .model import camera_from_urdf, scan_height
 from .scan import MAX_RANGE, MIN_RANGE, validate_scan
 
 
-DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni"}
 OPTICAL = "vrchat_camera_optical_frame"
 TARGETS = ("world", "self", "others")
 CAMERA_TOPICS = ("color/image_raw", "depth/image_raw", "color/camera_info",
@@ -29,6 +32,10 @@ class Profile:
     depth_scan_height: str = ""
     lidar_targets: str = "world"
     rgbd_targets: str = "world"
+    workspace_extent: float = DEFAULT_EXTENT
+    split_position: bool = False
+    desktop_pose: bool = False
+    limits: dict = field(default_factory=dict, hash=False)
 
 
 def _targets(p, key, enabled):
@@ -50,9 +57,12 @@ def read_profile(robot):
     if "base_footprint" not in links or (laser and laser not in links):
         raise ValueError("Unknown base or laser mount")
     camera = p.get("camera", "")
-    pose = p.get("pose") == "spout"
+    transport = p.get("pose")
+    if transport not in (None, "spout", "desktop"):
+        raise ValueError("Unknown pose transport")
+    pose = transport is not None
     if camera:
-        if not pose or OPTICAL not in links:
+        if transport != "spout" or OPTICAL not in links:
             raise ValueError("Expected Spout and an optical frame")
         camera_from_urdf(ET.tostring(robot))
     command, odom, scan = p.get("command", "cmd_vel"), p.get("odom", "odom"), p.get("scan", "scan")
@@ -64,7 +74,7 @@ def read_profile(robot):
     if laser:
         active.append(scan)
     if pose:
-        active.append("vrchat/pose")
+        active.extend(("vrchat/pose", "world/pose"))
     if camera:
         active.extend(camera + "/" + suffix for suffix in CAMERA_TOPICS)
     if len({s.lstrip("/") for s in active}) != len(active):
@@ -77,9 +87,14 @@ def read_profile(robot):
     validate_scan(ttl, minimum, maximum)
     height = p.get("depth_scan_height", "")
     scan_height(height, camera)
+    mode = p.get("position_sync", "single")
+    if mode not in ("single", "split"):
+        raise ValueError("Expected single or split position_sync")
     return Profile(p.get("drive"), command, odom, laser, scan, pose, camera,
                    minimum, maximum, ttl, height, _targets(p, "lidar_targets", laser),
-                   _targets(p, "rgbd_targets", camera))
+                   _targets(p, "rgbd_targets", camera),
+                   workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)), mode == "split",
+                   transport == "desktop", resolve_limits({k: p.get(k) for k in LIMIT_TAGS if k in p.attrib}))
 
 
 def _visibility(config, p, lidar, rgbd):
@@ -156,15 +171,39 @@ def _sensor(robot, name, kinds):
     return link, sensor
 
 
-def _camera(robot, link, sensor):
-    # Rebuild only fields the Unity camera implements. Keep the source file intact.
-    if any(e.get("name") in (OPTICAL, OPTICAL + "_mount") for e in robot):
-        raise ValueError("Reserved VRChat optical frame or joint already exists")
+def _optical_frame(robot, link, report):
+    frames = robot.findall(f"link[@name='{OPTICAL}']")
+    mounts = [j for j in robot.findall("joint") if j.find("child") is not None
+              and j.find("child").get("link") == OPTICAL]
+    if frames or mounts:
+        if len(frames) != 1 or len(mounts) != 1 or link == OPTICAL:
+            raise ValueError("Expected one optical frame with one mounting joint")
+        joint = mounts[0]
+        if (joint.get("type") != "fixed" or len(joint.findall("parent")) != 1
+                or joint.find("parent").get("link") != link or len(joint.findall("origin")) != 1):
+            raise ValueError(f"Expected a fixed optical frame on {link}")
+        origin = joint.find("origin")
+        xyz = tuple(map(float, origin.get("xyz", "0 0 0").split()))
+        rpy = tuple(map(float, origin.get("rpy", "0 0 0").split()))
+        if (len(xyz) != 3 or len(rpy) != 3 or not all(map(math.isfinite, xyz + rpy))
+                or any(abs(v) > 1e-8 for v in xyz)
+                or any(abs(math.remainder(v - expected, math.tau)) > 1e-6
+                       for v, expected in zip(rpy, (-math.pi / 2, 0., -math.pi / 2)))):
+            raise ValueError("Conflicting optical transform: expected zero offset and RPY -pi/2 0 -pi/2")
+        report.add("SUPPORTED", OPTICAL, f"reused fixed frame on {link}")
+        return
+    if robot.find(f"joint[@name='{OPTICAL}_mount']") is not None:
+        raise ValueError("Reserved VRChat optical joint already exists")
     ET.SubElement(robot, "link", name=OPTICAL)
     joint = ET.SubElement(robot, "joint", name=OPTICAL + "_mount", type="fixed")
     ET.SubElement(joint, "parent", link=link)
     ET.SubElement(joint, "child", link=OPTICAL)
     ET.SubElement(joint, "origin", xyz="0 0 0", rpy="-1.5707963267948966 0 -1.5707963267948966")
+    report.add("ADAPTED", OPTICAL, f"generated fixed frame on {link}")
+
+
+def _camera(robot, link, sensor, report):
+    _optical_frame(robot, link, report)
     g = ET.SubElement(robot, "gazebo", reference=link)
     dest = ET.SubElement(g, "sensor", name=sensor.get("name"), type="rgbd_camera")
     camera = ET.SubElement(dest, "camera")
@@ -181,18 +220,22 @@ def _camera(robot, link, sensor):
     clip = ET.SubElement(camera, "clip")
     ET.SubElement(clip, "near").text = str(max(near, .05))
     ET.SubElement(clip, "far").text = str(min(far, 8.))
-    print(f"RGB-D {original} -> {size}, clip {clip.findtext('near')}..{clip.findtext('far')} m")
+    name = sensor.get("name")
+    report.add("SUPPORTED" if original == size else "ADAPTED", name + ".resolution",
+               f"{original} -> {size}")
+    report.add("SUPPORTED" if near >= .05 and far <= 8 else "ADAPTED", name + ".clip",
+               f"{near}..{far} -> {clip.findtext('near')}..{clip.findtext('far')} m")
 
 
-def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
+def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent=None, position_sync=None, report=None):
     """Replace simulator extensions on an in-memory copy, before mesh simplification."""
+    report = report or Report()
     systems = {}
     for plugin in robot.findall("gazebo/plugin"):
         name = plugin.get("name", "")
         system = name.split("::")[-1]
         if (name not in ("gz::sim::systems::" + system, "ignition::gazebo::systems::" + system)
                 or system not in (*DRIVES, "OdometryPublisher", "PosePublisher")):
-            print(f"Ignoring simulator plugin {name!r}")
             continue
         if system in systems:
             raise ValueError(f"Duplicate {system}")
@@ -200,17 +243,47 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
     motion = [key for key in systems if key in DRIVES]
     if len(motion) > 1:
         raise ValueError("Select one Gazebo motion system in Xacro")
+    limits = read_limits(systems[motion[0]]) if motion and motion[0] in LIMITED_DRIVES else {}
+    report.plugins(robot, systems)
     inferred = DRIVES[motion[0]] if motion else None
     if inferred and drive and inferred != drive:
         raise ValueError("--drive conflicts with Gazebo motion system")
     if not inferred and not drive:
-        print("No supported Gazebo motion system. Defaulting to differential.")
+        if robot.findall("ros2_control") or len(robot.findall("gazebo/plugin")) != len(systems):
+            raise ValueError("Cannot infer Hybrid motion from controller plugins. "
+                             "Specify --drive differential or --drive omni")
+        report.add("ADAPTED", "drive", "no drive declared, using differential")
     if robot.find("vrchat") is not None:
         raise ValueError("Use the original URDF, not a prepared profile")
     p = ET.SubElement(robot, "vrchat", menu=menu, drive=drive or inferred or "differential")
+    if inferred or drive:
+        report.add("SUPPORTED", "drive", p.get("drive"))
+    workspaces = robot.findall("vrchat_workspace")
+    if workspaces:
+        item = workspaces[0]
+        if (len(workspaces) != 1 or "extent" not in item.attrib
+                or set(item.attrib) - {"extent", "position_sync"} or len(item)
+                or (item.text or "").strip()):
+            raise ValueError("Expected one vrchat_workspace with an extent attribute")
+        source = workspace_extent(item.get("extent"))
+        if extent is not None and workspace_extent(extent) != source:
+            raise ValueError("--workspace-extent conflicts with vrchat_workspace")
+        extent = source
+        if "position_sync" in item.attrib:
+            if position_sync is not None and position_sync != item.get("position_sync"):
+                raise ValueError("--position-sync conflicts with vrchat_workspace")
+            position_sync = item.get("position_sync")
+    if position_sync is not None:
+        if position_sync not in ("single", "split"):
+            raise ValueError("Expected single or split position_sync")
+        p.set("position_sync", position_sync)
+    if extent is not None:
+        p.set("workspace_extent", str(workspace_extent(extent)))
     lidar, rgbd = _selection(robot, p, lidar, rgbd)
 
     def topic(key, element, field):
+        if len(element.findall(field)) > 1:
+            raise ValueError(f"Duplicate {field}")
         value = element.findtext(field)
         if value is not None:
             value = value.strip()
@@ -222,10 +295,15 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
 
     if motion:
         topic("command", systems[motion[0]], "topic")
-        if motion[0] == "DiffDrive":
-            topic("odom", systems["DiffDrive"], "odom_topic")
-    if "OdometryPublisher" in systems:
-        topic("odom", systems["OdometryPublisher"], "odom_topic")
+        if limits:
+            for key, value in limits.items():
+                p.set(key, str(value))
+            report.add("ADAPTED", "drive.limits",
+                       "Signed body limits per axis, Hybrid watchdog and input bounds remain active")
+    for system in ODOM_SYSTEMS:
+        if system in systems:
+            topic("odom", systems[system], "odom_topic")
+    selected = set()
     if lidar:
         mount, sensor = _sensor(robot, lidar, ("lidar", "gpu_lidar", "ray"))
         if any(int(sensor.findtext(tag + "/scan/vertical/samples", "1")) != 1
@@ -238,9 +316,20 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
         minimum, maximum = _range(sensor)
         p.set("scan_min", str(minimum))
         p.set("scan_max", str(maximum))
-        print(f"{lidar} -> 19 world rays, +/-90 degrees, {minimum}..{maximum} m")
+        selected.add(sensor)
+        source = sensor.find("topic")
+        if source is None and sensor.get("type") == "ray":
+            source = sensor.find("plugin[@filename='libgazebo_ros_laser.so']/topicName")
+        report.sensor(sensor, "lidar", mount, p.get("scan", "scan"), source)
+        limits = sensor.findall("lidar/range") + sensor.findall("ray/range")
+        if limits:
+            requested = tuple(float(limits[0].findtext(k)) for k in ("min", "max"))
+            status = "SUPPORTED" if requested == (minimum, maximum) else "ADAPTED"
+            report.add(status, lidar + ".range", f"{requested} -> {minimum}..{maximum} m")
+        else:
+            report.add("ADAPTED", lidar + ".range", f"default {minimum}..{maximum} m")
     if pose or rgbd or "PosePublisher" in systems:
-        p.set("pose", "spout")
+        p.set("pose", "spout" if rgbd else "desktop")
     if rgbd:
         mount, sensor = _sensor(robot, rgbd, ("rgbd_camera", "camera"))
         if sensor.get("type") == "camera":
@@ -248,9 +337,14 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False):
         topic("camera", sensor, "topic")
         if "camera" not in p.attrib:
             p.set("camera", "vrchat/camera")
+        selected.add(sensor)
+        report.sensor(sensor, "rgbd", mount, p.get("camera"), sensor.find("topic"))
+    for other in robot.findall("gazebo/sensor"):
+        if other not in selected:
+            report.add("IGNORED", other.get("name") or "sensor", "not selected or unsupported")
     for node in list(robot):
         if node.tag not in ("link", "joint", "material", "vrchat"):
             robot.remove(node)
     if rgbd:
-        _camera(robot, mount, sensor)
+        _camera(robot, mount, sensor, report)
     print(read_profile(robot))

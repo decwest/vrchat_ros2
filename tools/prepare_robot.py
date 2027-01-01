@@ -1,6 +1,7 @@
 """Prepare a mesh URDF and Gazebo system profile for the VRChat Hybrid importer."""
 import argparse
 from collections import Counter
+import json
 import math
 from pathlib import Path
 import re
@@ -8,9 +9,11 @@ import shutil
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from xml.parsers.expat import ExpatError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ros2/vrchat_ros2_plugins"))
-from vrchat_ros2_plugins.profile import configure
+from vrchat_ros2_plugins.compatibility import Report
+from vrchat_ros2_plugins.profile import configure, read_profile
 
 
 def asset_path(package, uri):
@@ -38,7 +41,10 @@ def read_robot(file, expand, mappings=None, base_height=None):
             path = include.getAttribute("filename")
             if path.startswith(prefix):
                 include.setAttribute("filename", "../" + path[len(prefix):])
-        xacro.process_doc(doc, mappings=dict(mappings or {}))
+        try:
+            xacro.process_doc(doc, mappings=dict(mappings or {}))
+        except xacro.XacroException as exc:
+            raise ValueError(f"Xacro expansion failed: {exc}") from exc
         robot = ET.fromstring(doc.toxml())
     else:
         robot = ET.parse(file).getroot()
@@ -108,7 +114,7 @@ def allocate(counts, uses, budget):
 
 def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
             lidar=None, rgbd=None, pose=False, xacro_arg=(), joint=(), base_height=None,
-            dae_axis="asset", dae_axis_override=()):
+            dae_axis="asset", dae_axis_override=(), workspace_extent=None, position_sync=None):
     file = file.resolve()
     package = file.parent.parent
     if file.parent.name != "urdf" or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
@@ -124,20 +130,27 @@ def prepare(file, output, name, menu, drive=None, expand=False, budget=30000,
         if not expand or not sep or not key or key in mappings:
             raise ValueError("Use --xacro with unique --xacro-arg name:=value assignments")
         mappings[key] = value
+    report = Report()
     robot = read_robot(file, expand, mappings, base_height)
+    movable = [j for j in robot.findall("joint") if j.get("type") != "fixed"]
+    if movable:
+        report.add("ADAPTED", "joints", f"{len(movable)} movable joints rendered in a static pose")
     if joint:
         from fixed_pose import bake_pose
         bake_pose(robot, joint)
     robot.set("name", name)
-    configure(robot, menu, drive, lidar, rgbd, pose)
+    configure(robot, menu, drive, lidar, rgbd, pose, extent=workspace_extent, position_sync=position_sync,
+              report=report)
     from dae_materials import expand_colors
+    from primitive_mesh import expand_primitives
     with tempfile.TemporaryDirectory() as scratch:
         generated = expand_colors(robot, package, Path(scratch), asset_path,
                                   dae_axis, dae_axis_override)
-        return write_assets(robot, package, dest, output, name, budget, generated)
+        expand_primitives(robot, package, Path(scratch), generated, report)
+        return write_assets(robot, package, dest, output, name, budget, generated, report)
 
 
-def write_assets(robot, package, dest, output, name, budget, generated):
+def write_assets(robot, package, dest, output, name, budget, generated, report):
     relative = {path: uri.split("/", 3)[3] for uri, path in generated.items()}
     uses, counts, scales = Counter(), {}, {}
     copies = set()
@@ -195,6 +208,8 @@ def write_assets(robot, package, dest, output, name, budget, generated):
         ET.indent(robot)
         rel = Path("urdf") / (name + ".urdf")
         ET.ElementTree(robot).write(stage / rel, encoding="utf-8", xml_declaration=True)
+        details = dict(schema=1, profile=vars(read_profile(robot)), entries=report.entries)
+        (stage / "compatibility.json").write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")
         stage.rename(dest)
     print(f"{name}: {before} -> {after} triangles, max bounds change {peak:.3f} mm")
     print(dest / rel)
@@ -204,15 +219,20 @@ def write_assets(robot, package, dest, output, name, budget, generated):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument("--check", action="store_true", help="Trial conversion in a temporary directory")
     parser.add_argument("--name", required=True)
     parser.add_argument("--menu", required=True)
     parser.add_argument("--drive", choices=("differential", "omni"), help="Fallback if no motion system")
     parser.add_argument("--lidar", help="Name of a planar lidar, gpu_lidar or Classic ray")
     parser.add_argument("--rgbd", help="Adapt rgbd_camera or add Unity depth to a named camera")
-    parser.add_argument("--pose", action="store_true", help="Include Spout pose even without RGB-D")
+    parser.add_argument("--pose", action="store_true", help="Include world pose without RGB-D")
     parser.add_argument("--xacro", dest="expand", action="store_true", help="Expand a trusted Xacro input")
     parser.add_argument("--xacro-arg", action="append", default=[], metavar="NAME:=VALUE")
+    parser.add_argument("--position-sync", choices=("single", "split"),
+                        help="OSC position encoding for remote observers")
+    parser.add_argument("--workspace-extent", type=float, metavar="METRES",
+                        help="Planar travel from the start on each axis, +/-0.01..200 m (default 5)")
     parser.add_argument("--base-height", type=float, metavar="METRES",
                         help="Signed Z of a base_link root above the generated base_footprint (default 0)")
     parser.add_argument("--dae-axis", choices=("asset", "urdf"), default="asset",
@@ -223,4 +243,17 @@ if __name__ == "__main__":
     parser.add_argument("--budget", type=int, default=30000)
     parser.add_argument("--joint", action="append", default=[], metavar="NAME:=VALUE",
                         help="Freeze all joints, specifying radians or metres (repeatable, rest zero)")
-    prepare(**vars(parser.parse_args()))
+    options = vars(parser.parse_args())
+    check = options.pop("check")
+    if check == (options["output"] is not None):
+        parser.error("Supply an output directory or use --check without an output directory")
+    try:
+        if check:
+            with tempfile.TemporaryDirectory() as trial:
+                options["output"] = Path(trial)
+                prepare(**options)
+            print("Hybrid conversion check passed. No output retained.")
+        else:
+            prepare(**options)
+    except (ValueError, OSError, ET.ParseError, ExpatError, OverflowError) as exc:
+        parser.exit(1, f"[REJECTED] {exc}\n")

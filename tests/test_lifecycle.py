@@ -25,10 +25,26 @@ class Lifecycle(unittest.TestCase):
         self.s.external = True
         self.assertIn("Lock", self.s.play(0))
         self.s.lock_at = 0
-        self.assertIn("Spout", self.s.play(0))
+        self.assertIn("world pose", self.s.play(0))
         self.s.observe(0., Pose(*STOP))
         self.assertIn("RGB-D", self.s.play(0))
         self.assertEqual(self.s.state, State.PAUSED)
+
+    def test_anchor_lifetime(self):
+        self.s.external = True
+        self.s.lock_at = 0.
+        origin = Pose(1., 2., .5)
+        self.assertFalse(self.s.observe(0., origin, math.nan))
+        self.assertTrue(self.s.observe(0., origin, -2.))
+        self.assertTrue(self.s.world_available(.5))
+        self.assertFalse(self.s.world_available(1.1))
+        self.s.reset(.6)
+        self.assertFalse(self.s.world_available(.6))
+        self.s.observe(.7, origin, -1.9)
+        self.assertEqual(self.s.origin_height, -2.)
+        self.s.stop(.8)
+        self.assertFalse(self.s.world_available(.8))
+        self.assertIsNone(self.s.origin_height)
 
     def test_hold_resume_stop(self):
         self.ready()
@@ -57,9 +73,49 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.s.play(.97))
         self.s.observe(.98, Pose(10., 2.25, math.pi / 2))
         self.s.depth_at = .98
-        self.assertIn("differs", self.s.play(.98))
-        self.s.observe(.99, Pose(10., 2., math.pi / 2))
-        self.assertEqual(self.s.play(.99), "")
+        self.assertIn("reset origin", self.s.play(.98))
+        self.assertFalse(self.s.observe(.99, Pose(10., 2., math.pi / 2)))
+        self.assertIn("reset origin", self.s.play(.99))
+        self.assertTrue(self.s.observe(1., Pose(10., 2., math.pi / 2)))
+        self.assertEqual(self.s.play(1.), "")
+
+    def test_reset_requires_consecutive_origin_observations(self):
+        self.ready()
+        self.s.reset(.1)
+        home = self.s.origin
+        for stale, z in [(Pose(10., 2.01, home.yaw), 0.),
+                         (Pose(10., 2., home.yaw + .02), 0.), (home, .01)]:
+            self.assertFalse(self.s.observe(.2, home))
+            self.assertFalse(self.s.observe(.3, stale, z))
+            self.assertFalse(self.s.world_available(.3))
+        self.assertFalse(self.s.observe(.4, home))
+        self.s.lock_at = 1.5
+        self.assertFalse(self.s.observe(1.5, home))
+        self.assertTrue(self.s.observe(1.55, Pose(10., 2.001, home.yaw + math.tau)))
+        self.assertTrue(self.s.world_available(1.55))
+        self.s.reset(1.6)
+        self.s.stop(1.7)
+        self.assertFalse(self.s.placement_pending)
+
+    def test_world_placement(self):
+        self.ready()
+        self.s.pause(.1)
+        target = self.s.local_target(Pose(11., 7., -math.pi), .001)
+        self.assertAlmostEqual(target.x, 5.)
+        self.assertAlmostEqual(target.y, -1.)
+        self.assertAlmostEqual(target.yaw, math.pi/2)
+        for point, z in [(Pose(10., 7.001, 0.), 0.), (Pose(float("nan"), 0., 0.), 0.),
+                         (self.s.origin, .1), (self.s.origin, float("inf"))]:
+            with self.assertRaises(ValueError):
+                self.s.local_target(point, z)
+        self.s.place(.2, target)
+        self.assertFalse(self.s.observe(.3, self.s.origin))
+        self.assertFalse(self.s.observe(.4, Pose(11., 7., math.pi)))
+        self.assertTrue(self.s.observe(.5, Pose(11., 7., -math.pi)))
+        self.assertTrue(self.s.world_available(.5))
+        self.s.reset(.6)
+        self.assertEqual(self.c.pose, STOP)
+        self.assertEqual(self.s.origin, Pose(10., 2., math.pi/2))
 
     def test_loss_is_latched(self):
         self.ready()

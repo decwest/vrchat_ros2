@@ -41,10 +41,8 @@ namespace Decwest.VRChatROS2
             var history = new BlendTree[6];
             for (int i = 0; i < history.Length; i++)
             {
-                var tree = UnityEngine.Object.Instantiate(source);
-                tree.name = tree.blendParameter = name + "_Frame" + i;
+                var tree = AxisCopy(source, name + "_Frame" + i);
                 fx.AddParameter(tree.blendParameter, AnimatorControllerParameterType.Float);
-                AssetDatabase.AddObjectToAsset(tree, fx);
                 history[i] = tree;
             }
 
@@ -90,7 +88,7 @@ namespace Decwest.VRChatROS2
             Go(b, a, Lock);
         }
 
-        internal void HybridControls(bool lateral)
+        internal void HybridControls(bool lateral, float extent)
         {
             // Only the wearer integrates motion. Observers consume the resulting synced pose.
             Parameter(External, true, true);
@@ -213,11 +211,12 @@ namespace Decwest.VRChatROS2
                 Next(turn);
             }
 
-            // 1 cm per tick in a +/-5 m workspace. Reject a whole tick at either boundary.
+            // Keep a 1 cm tick regardless of the translation clip endpoints.
+            float stepSize = .01f / extent;
             for (int d = 0; d < 8; d++)
             {
-                float dx = .002f * Mathf.Sin(d * Mathf.PI / 4);
-                float dz = .002f * Mathf.Cos(d * Mathf.PI / 4);
+                float dx = stepSize * Mathf.Sin(d * Mathf.PI / 4);
+                float dz = stepSize * Mathf.Cos(d * Mathf.PI / 4);
                 if (Mathf.Abs(dx) < 1e-6f) dx = 0;
                 if (Mathf.Abs(dz) < 1e-6f) dz = 0;
                 var step = State("Step " + d, Set(X, dx, true), Set(Z, dz, true), Set(Ticks, -1, true));

@@ -89,7 +89,20 @@ namespace Decwest.VRChatROS2
                 AnimationCurve.Constant(0, 1, value));
         }
 
-        internal void Axis(Transform target, string axis, bool hybrid = false)
+        // Share the translation/rotation clips without cloning serialized asset pointers.
+        private BlendTree AxisCopy(BlendTree source, string parameter)
+        {
+            var tree = new BlendTree {
+                name = parameter, blendParameter = parameter, blendType = BlendTreeType.Simple1D,
+                useAutomaticThresholds = false
+            };
+            AssetDatabase.AddObjectToAsset(tree, fx);
+            foreach (var child in source.children) tree.AddChild(child.motion, child.threshold);
+            EditorUtility.SetDirty(tree);
+            return tree;
+        }
+
+        internal void Axis(Transform target, string axis, bool hybrid, float extent, bool split = false)
         {
             string name = "VRCROS_" + axis;
             string path = AnimationUtility.CalculateTransformPath(target, root);
@@ -115,7 +128,7 @@ namespace Decwest.VRChatROS2
                 }
                 else
                 {
-                    var p = (axis == "X" ? Vector3.right : Vector3.forward) * (5 * t);
+                    var p = (axis == "X" ? Vector3.right : Vector3.forward) * (extent * t);
                     for (int j = 0; j < 3; j++)
                         Curve(clip, path, typeof(Transform), "m_LocalPosition." + "xyz"[j], p[j]);
                 }
@@ -123,14 +136,43 @@ namespace Decwest.VRChatROS2
                 tree.AddChild(clip, t);
             }
             state.motion = tree;
+            if (split)
+            {
+                // Interpolate both signed floats linearly, including across carries.
+                // The standalone state below continues to use the original clips.
+                string fine = name + "Fine";
+                Parameter(fine, true);
+                var output = AxisCopy(tree, name);
+                var children = output.children;
+                for (int i = 0; i < children.Length; i++)
+                {
+                    var detail = new BlendTree {
+                        name = fine + "_" + i, blendType = BlendTreeType.Simple1D,
+                        blendParameter = fine, useAutomaticThresholds = false
+                    };
+                    AssetDatabase.AddObjectToAsset(detail, fx);
+                    foreach (int sign in new[] { -1, 1 })
+                    {
+                        var clip = UnityEngine.Object.Instantiate((AnimationClip)children[i].motion);
+                        clip.name = detail.name + "_" + sign;
+                        float value = extent * (children[i].threshold + sign / 254f);
+                        Curve(clip, path, typeof(Transform), "m_LocalPosition." + axis.ToLowerInvariant(), value);
+                        AssetDatabase.CreateAsset(clip, folder + "/" + clip.name + ".anim");
+                        detail.AddChild(clip, sign);
+                    }
+                    children[i].motion = detail;
+                    EditorUtility.SetDirty(detail);
+                }
+                output.children = children;
+                EditorUtility.SetDirty(output);
+                state.motion = output;
+            }
             if (hybrid)
             {
                 Parameter(Builtin + axis, true);
                 var local = machine.AddState("Standalone");
                 local.writeDefaultValues = false;
-                var copy = UnityEngine.Object.Instantiate(tree);
-                copy.name = copy.blendParameter = Builtin + axis;
-                AssetDatabase.AddObjectToAsset(copy, fx);
+                var copy = AxisCopy(tree, Builtin + axis);
                 local.motion = copy;
                 machine.defaultState = local;
                 Go(local, state, External);

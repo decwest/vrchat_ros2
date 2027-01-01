@@ -26,6 +26,9 @@ FILES = {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--workspace-extent", type=float, metavar="METRES",
+                        help="Planar travel per axis from the start (default +/-5 m)")
+    parser.add_argument("--pose", action="store_true", help="Include world pose without RGB-D")
     parser.add_argument("--lidar", action="store_true", help="Install 19 local VRCRaycast beams")
     parser.add_argument("--lidar-targets", nargs="+", choices=("world", "self", "others"),
                         help="Avatar build targets for --lidar (default: world)")
@@ -50,7 +53,7 @@ def main():
         shared = Path(__file__).with_name("burger.urdf.xacro")
         model = prepare(shutil.copyfile(shared, source / "urdf" / shared.name),
                         args.output, "turtlebot3_burger", "Burger",
-                        expand=True, xacro_arg=mappings)
+                        expand=True, pose=args.pose, xacro_arg=mappings, workspace_extent=args.workspace_extent)
         package = model.parent.parent
         (package / "LICENSE").write_bytes((source / "LICENSE").read_bytes())
         (package / "SOURCE.txt").write_text(

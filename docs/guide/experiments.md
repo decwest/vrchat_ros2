@@ -25,4 +25,6 @@ Each value is the median of the nearest horizontal distance across the 27 centra
 
 ## Repeat with another participant
 
+For an uploaded PR2 with split position, follow the [PC observer trial](observer.md) for short and long routes, observer ratings and CSV export.
+
 Agree on what will be measured before starting. Use an uploaded avatar in a private instance and compare the anchor against a shared landmark. Record an empty background, a stationary interval, a crossing and a second empty background. Check what each participant sees after rejoining. Keep remote-player results separate from wearer observations. A local SDK test avatar alone cannot establish shared visibility.
