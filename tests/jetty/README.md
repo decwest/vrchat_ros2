@@ -150,6 +150,29 @@ docker run --rm --network none vrchat-ros2:jetty bash tests/jetty/mecanum.sh --l
 
 The harness uses the installed diff_drive and mecanum_drive worlds. It sets odometry to 50 Hz and shares the [asymmetric limits](../../docs/guide/motion.md#velocity-and-acceleration-limits) with Hybrid. For each enabled axis, it requests positive motion beyond the configured speed cap, reverses, then holds zero. Compare the two plateaus, slopes inside each ramp and final stop in each backend's odometry clock. Filtering and scheduling can affect transient samples. This measures controller behavior, without an avatar or wheel-ground pose measurement.
 
+### Live PC Burger acceleration comparison (Phase 10.5.2.1)
+
+On PC VRChat with Burger Sensors, OSC on and Spout off, both DiffDrive
+configurations limited speed to +/-0.20 m/s. Only the second limited
+acceleration to +/-0.20 m/s^2. Each leg commanded +0.20 or -0.20 m/s for
+2 s, then streamed zero for 1.85 s. Values are mean magnitudes over two
+round trips (four legs) per configuration, facing a stationary wall.
+
+| Measurement | No acceleration limit | Acceleration limited |
+| --- | ---: | ---: |
+| LiDAR displacement at 1 s | 19.45 cm | 9.54 cm |
+| LiDAR displacement after zero command | 0.44 cm | 10.47 cm |
+| Total LiDAR displacement per leg | 39.89 cm | 40.03 cm |
+| Odometry displacement after zero command | 0.07 cm | 10.02 cm |
+| First odometry speed below 0.001 m/s after zero | Next sample | 1.01 s |
+
+The center beam reports changes. Distances use the first finite reading
+per leg and include sampling and transport delay. Odometry and TF agreed
+on x across 1,682 paired samples. In a separate visual replay of one round
+trip per setting, the operator reported smoother motion on the second
+(acceleration-limited) run. At this speed, allow about 10 cm for braking
+with the limiter and keep publishing zero through the ramp.
+
 ## Shared ROS 2 interface
 
 The comparison client uses the same topic names and frame checks in both runs. Jetty uses simulation time. Hybrid uses the host clock and adds a readiness check. No shared world asset is required.
