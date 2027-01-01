@@ -1,9 +1,13 @@
-"""Normalize the Jetty Diffbot fixture's native RGB-D and model pose data."""
+"""Normalize the Jetty fixtures' native RGB-D and model pose data."""
 import math
+import sys
+import time
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist, TwistStamped, TransformStamped
+from nav_msgs.msg import Odometry
+from tf2_ros import TransformBroadcaster
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, PointCloud2, PointField
 
@@ -28,17 +32,41 @@ def calibration(msg):
             if math.isclose(matrix[index], size / 2):
                 matrix[index] -= .5
             elif not math.isclose(matrix[index], (size - 1) / 2):
-                raise ValueError("Expected a centered Diffbot camera")
+                raise ValueError("Expected a centered bench camera")
     return msg
 
 
 def main():
-    rclpy.init()
-    node = rclpy.create_node('jetty_diffbot_adapter')
+    name = sys.argv[1]
+    rclpy.init(args=[])
+    prefix = '/vrchat/camera' if name == 'pr2' else '/camera'
+    node = rclpy.create_node('jetty_bench_adapter')
     qos = qos_profile_sensor_data
-    points = node.create_publisher(PointCloud2, '/camera/points', qos)
-    infos = [node.create_publisher(CameraInfo, f'/camera/{stream}/camera_info', qos)
-             for stream in ('color', 'depth')]
+    if name != 'diffbot':
+        tf = TransformBroadcaster(node)
+        cmd = node.create_publisher(Twist, '/bench_cmd', 1)
+        last = 0.
+
+        def send(msg):
+            nonlocal last
+            last = time.monotonic()
+            cmd.publish(msg.twist)
+
+        def odom(msg):
+            t = TransformStamped()
+            t.header, t.child_frame_id = msg.header, msg.child_frame_id
+            p = msg.pose.pose.position
+            t.transform.translation.x, t.transform.translation.y = p.x, p.y
+            t.transform.rotation = msg.pose.pose.orientation
+            tf.sendTransform(t)
+
+        node.create_subscription(TwistStamped, '/cmd_vel', send, 1)
+        node.create_timer(.05, lambda: cmd.publish(Twist()) if time.monotonic()-last > .3 else None)
+        node.create_subscription(Odometry, '/odom', odom, qos)
+    if name != 'burger':
+        points = node.create_publisher(PointCloud2, prefix + '/points', qos)
+        infos = [node.create_publisher(CameraInfo, f'{prefix}/{stream}/camera_info', qos)
+                 for stream in ('color', 'depth')]
     world = node.create_publisher(PoseStamped, '/world/pose', qos)
 
     def pose(msg):
@@ -54,8 +82,9 @@ def main():
             pub.publish(msg)
 
     node.create_subscription(PoseStamped, '/_jetty/pose', pose, qos)
-    node.create_subscription(CameraInfo, '/_jetty/info', info, qos)
-    node.create_subscription(PointCloud2, '/_jetty/points', lambda m: points.publish(optical_cloud(m)), qos)
+    if name != 'burger':
+        node.create_subscription(CameraInfo, '/_jetty/info', info, qos)
+        node.create_subscription(PointCloud2, '/_jetty/points', lambda m: points.publish(optical_cloud(m)), qos)
     try:
         rclpy.spin(node)
     finally:

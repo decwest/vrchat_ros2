@@ -46,6 +46,54 @@ docker exec diffbot-vrc bash -c 'source install/setup.bash && ros2 run vrchat_ro
 docker stop diffbot-vrc
 ```
 
+## PR2 and TurtleBot3 Burger
+
+Use the same optional Jetty image as above, rebuilt with the current tests and samples. Generate the profiles outside the checkout. The Burger wheel test also needs the original hash-checked URDF because the Hybrid export removes inertia and collisions.
+
+```powershell
+& $py samples/pr2.py ../bench-pr2 --lidar --rgbd --depth-scan-height 0.20 0.40
+& $py samples/turtlebot3_burger.py ../bench-burger --lidar --pose
+& $py tests/jetty/burger_source.py ../bench-burger/original.urdf
+$pr2 = (Resolve-Path ../bench-pr2/pr2_description/urdf/pr2.urdf).Path
+$burger = (Resolve-Path ../bench-burger/turtlebot3_description/urdf/turtlebot3_burger.urdf).Path
+$original = (Resolve-Path ../bench-burger/original.urdf).Path
+docker run -d --rm --network none --name pr2-jetty -v "${pr2}:/model.urdf:ro" vrchat-ros2:jetty bash tests/jetty/start.sh pr2
+docker run -d --rm --network none --name burger-jetty -v "${burger}:/model.urdf:ro" -v "${original}:/original.urdf:ro" vrchat-ros2:jetty bash tests/jetty/start.sh burger
+```
+
+Wait for READY in each log. Each container has its own world and ROS graph.
+
+```powershell
+foreach ($name in 'pr2-jetty','burger-jetty') {
+  docker exec $name bash -c 'source install/setup.bash && python3 tests/jetty/compare.py gazebo --model /model.urdf --drive > /tmp/run.jsonl'
+  if ($LASTEXITCODE) { throw "Drive failed in $name" }
+  $robot = $name.Split('-')[0]
+  docker exec $name python3 tests/jetty/verify.py $robot /tmp/run.jsonl
+  if ($LASTEXITCODE) { throw "Check failed in $name" }
+  docker stop $name
+}
+```
+
+| Profile | Jetty drive | Scan topic and frame | RGB-D |
+| --- | --- | --- | --- |
+| PR2 | VelocityControl, OdometryPublisher | /base_scan, base_laser_link | /vrchat/camera, 160 × 120 |
+| Burger | DiffDrive, two physical wheels | /scan, base_scan | None |
+
+PR2 uses a rigid gravity-free SDF body with sensors placed using the prepared URDF's fixed transforms, including head tilt. This checks body motion, mounting geometry and sensor output. It does not exercise articulated dynamics, self-occlusion or the original PR2 controllers. Burger expands the pinned ROBOTIS description with the shared Burger Xacro, retaining collisions, wheel joints and inertias while omitting visual meshes. Both use the prepared URDF for robot_state_publisher. The bench converts stamped velocity to native Twist with a 300 ms timeout and broadcasts the odometry transform from Gazebo odometry. Compare against model pose for an independent measurement.
+
+For live tests follow the PC steps above with the matching avatar and prepared model. Append `--model /model.urdf` to the comparison command. PR2 adds left and right 30 cm strafes before turning. Burger has no depth guard. After confirming clearance manually, add `--clear-floor` to its drive command. A Burger built without `--pose` can still check odometry, TF below odom and laser readings. Its live world field is null. Neither robot avoids obstacles.
+
+### Catalog results (Phase 10.4)
+
+The Jetty checker uses the known 2.5 m wall, the laser offset and measured yaw to predict the central range at each stop. Its regression thresholds are 15 mm for range and depth change, 20 mm for planar displacement and 4° for heading (including Diffbot wheel slip). Only apply these checks to the supplied room.
+
+| Jetty model | Forward | Lateral | Left turn | Center scan before → after forward |
+| --- | ---: | ---: | ---: | ---: |
+| PR2 | 400.0 mm | 300.0 mm | 29.97° | 2.225 → 1.825 m |
+| Burger | 399.5 mm | — | 30.02° | 2.533 → 2.134 m |
+
+PR2 yielded 401 matching center depth/cloud pairs. Burger published no camera stream. Separate isolated Hybrid sessions exercised both prepared profiles with a simulated OSC peer and synthetic observations, including world pose on Burger. These runs check the ROS path only.
+
 ## Shared ROS 2 interface
 
 The comparison client uses the same topic names and frame checks in both runs. Jetty uses simulation time. Hybrid uses the host clock and adds a readiness check. No shared world asset is required.
