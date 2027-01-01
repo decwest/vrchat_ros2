@@ -112,6 +112,21 @@ The live run received 485 scans and 596 synchronized depth/cloud pairs. At every
 
 For the two straight stops, transform the central laser hit and center optical point into `base_footprint` using the URDF mounts, including the 0.10 rad downward camera pitch. Their forward coordinates differed by 0.63 and 0.96 mm in VRChat. This checks consistency on the observed wall only. The laser hits were already 0.74–0.75 s old at sampling, beyond the 0.25 s validity window. The two sensors see different heights and cannot be assumed to hit the same surface.
 
+### Live PC Burger Sensors
+
+This local avatar has a 19-ray laser and no PosePublisher. Spout was off. Both runs used the same comparison client with the respective prepared URDF. In each case the scan frame was `base_scan`, 32 mm behind and 172 mm above `base_link`. The common TF path was `odom → base_footprint → base_link → base_scan`. No measured world pose or world-to-odom transform was available on this avatar.
+
+| Measurement | Jetty | PC VRChat |
+| --- | ---: | ---: |
+| Forward odometry (mm) | 400.00 | 400.07 |
+| Center range increase from forward to reverse endpoint (mm) | 399.02 | 400.07 |
+| Left yaw relative to start, odometry (°) | 29.970 | 29.998 |
+| Final yaw relative to start, odometry (°) | −0.030 | −0.078 |
+
+The operator confirmed all four moves and the return to following after release. The comparison received 348 live scans. A separate subscriber recorded 1,097 matching timestamps on odometry and the odom-to-base_footprint transform. Planar position and yaw agreed at every pair. These streams share their motion source.
+
+For a separate geometric check, use the last scan of each moving leg. Convert the nine central rays (−40° through +40°) to planar points and fit a line by orthogonal least squares. Choose the wall normal pointing forward. After reversing, turning left and turning right, its bearing was +4.299°, −25.699° and +4.378°, respectively. This implies turns of +29.998° and −30.076° relative to the wall. The central return increased from 1.0916 to 1.4917 m while reversing. The initial stationary scan was unavailable. The last changes were 0.75–0.77 s old at the stopped snapshots, so these are retrospective checks only. A single wall cannot establish absolute position or drift parallel to it.
+
 ## Shared ROS 2 interface
 
 The comparison client uses the same topic names and frame checks in both runs. Jetty uses simulation time. Hybrid uses the host clock and adds a readiness check. No shared world asset is required.
