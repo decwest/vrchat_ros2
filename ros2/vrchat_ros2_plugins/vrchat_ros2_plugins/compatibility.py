@@ -1,8 +1,12 @@
 """Describe the effective Hybrid conversion, without exporting plugin parameters."""
 
 
+from .limits import LIMIT_TAGS
+
+
 DRIVES = {"DiffDrive": "differential", "VelocityControl": "omni", "MecanumDrive": "omni"}
-ODOM_SYSTEMS = ("DiffDrive", "MecanumDrive", "OdometryPublisher")
+LIMITED_DRIVES = ("DiffDrive", "MecanumDrive")
+ODOM_SYSTEMS = (*LIMITED_DRIVES, "OdometryPublisher")
 
 
 class Report:
@@ -30,7 +34,8 @@ class Report:
             self.add("ADAPTED", name, "Hybrid implementation, no Gazebo library loaded")
             for child in node:
                 key = name + "." + child.tag
-                if ((child.tag == "topic" and name in DRIVES) or
+                if ((name in LIMITED_DRIVES and child.tag in LIMIT_TAGS) or
+                        (child.tag == "topic" and name in DRIVES) or
                         (child.tag == "odom_topic" and name in ODOM_SYSTEMS)):
                     self.add("SUPPORTED", key, (child.text or "").strip())
                 else:

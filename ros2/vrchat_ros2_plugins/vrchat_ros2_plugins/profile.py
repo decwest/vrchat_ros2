@@ -1,10 +1,11 @@
 """Translate a subset of Gazebo Sim declarations into a rigid avatar profile."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 import re
 import xml.etree.ElementTree as ET
 
-from .compatibility import DRIVES, ODOM_SYSTEMS, Report
+from .compatibility import DRIVES, LIMITED_DRIVES, ODOM_SYSTEMS, Report
+from .limits import LIMIT_TAGS, read_limits, resolve_limits
 from .velocity import DEFAULT_EXTENT, workspace_extent
 from .model import camera_from_urdf, scan_height
 from .scan import MAX_RANGE, MIN_RANGE, validate_scan
@@ -34,6 +35,7 @@ class Profile:
     workspace_extent: float = DEFAULT_EXTENT
     split_position: bool = False
     desktop_pose: bool = False
+    limits: dict = field(default_factory=dict, hash=False)
 
 
 def _targets(p, key, enabled):
@@ -92,7 +94,7 @@ def read_profile(robot):
                    minimum, maximum, ttl, height, _targets(p, "lidar_targets", laser),
                    _targets(p, "rgbd_targets", camera),
                    workspace_extent(p.get("workspace_extent", DEFAULT_EXTENT)), mode == "split",
-                   transport == "desktop")
+                   transport == "desktop", resolve_limits({k: p.get(k) for k in LIMIT_TAGS if k in p.attrib}))
 
 
 def _visibility(config, p, lidar, rgbd):
@@ -238,10 +240,11 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent
         if system in systems:
             raise ValueError(f"Duplicate {system}")
         systems[system] = plugin
-    report.plugins(robot, systems)
     motion = [key for key in systems if key in DRIVES]
     if len(motion) > 1:
         raise ValueError("Select one Gazebo motion system in Xacro")
+    limits = read_limits(systems[motion[0]]) if motion and motion[0] in LIMITED_DRIVES else {}
+    report.plugins(robot, systems)
     inferred = DRIVES[motion[0]] if motion else None
     if inferred and drive and inferred != drive:
         raise ValueError("--drive conflicts with Gazebo motion system")
@@ -292,6 +295,11 @@ def configure(robot, menu, drive=None, lidar=None, rgbd=None, pose=False, extent
 
     if motion:
         topic("command", systems[motion[0]], "topic")
+        if limits:
+            for key, value in limits.items():
+                p.set(key, str(value))
+            report.add("ADAPTED", "drive.limits",
+                       "Signed body limits per axis, Hybrid watchdog and input bounds remain active")
     for system in ODOM_SYSTEMS:
         if system in systems:
             topic("odom", systems[system], "odom_topic")

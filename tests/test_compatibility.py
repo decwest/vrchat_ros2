@@ -52,9 +52,9 @@ class ConversionTest(unittest.TestCase):
                 self.assertEqual((p.drive, p.command, p.odom), ("omni", "/cart/drive", "cart/odom"))
                 status = {r["field"]: r["status"] for r in report.entries}
                 self.assertEqual(status["MecanumDrive"], "ADAPTED")
-                for key in ("topic", "odom_topic"):
+                for key in ("topic", "odom_topic", "max_linear_velocity"):
                     self.assertEqual(status["MecanumDrive." + key], "SUPPORTED")
-                for key in ("wheelbase", "front_left_joint", "max_linear_velocity"):
+                for key in ("wheelbase", "front_left_joint"):
                     self.assertEqual(status["MecanumDrive." + key], "IGNORED")
 
     def test_mecanum_defaults(self):

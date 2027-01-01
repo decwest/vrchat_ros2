@@ -41,7 +41,33 @@ Keep the [Gazebo MecanumDrive](https://gazebosim.org/api/sim/10/classgz_1_1sim_1
 
 Hybrid reads `topic` and `odom_topic`. Set both explicitly to share names with Gazebo. Omitted fields keep the Hybrid defaults `cmd_vel` and `odom`, which differ from Gazebo's model-scoped defaults. Send `geometry_msgs/msg/TwistStamped` with positive X forward, positive Y left and positive yaw counterclockwise. All three components can be combined. The output is `nav_msgs/msg/Odometry`.
 
-The avatar uses planar body motion. Wheel joints, roller contact, dimensions, acceleration limits and custom TF settings are ignored. Review `compatibility.json` before driving. Select only one drive system in the expanded model. A conflicting `--drive differential` or a different `odom_topic` from OdometryPublisher fails conversion.
+The avatar uses planar body motion. Wheel joints, roller contact, dimensions and custom TF settings are ignored. Review `compatibility.json` before driving. Select only one drive system in the expanded model. A conflicting `--drive differential` or a different `odom_topic` from OdometryPublisher fails conversion.
+
+## Velocity and acceleration limits
+
+For DiffDrive and MecanumDrive, put the signed limits inside the Gazebo drive plugin in your source URDF or Xacro. Regenerate the prepared model and relaunch ROS 2. These limits apply to the ROS body controller in both launch modes. Standalone avatar animations and the separate ros2_control launch do not use this profile.
+
+```xml
+<min_velocity>-0.15</min_velocity>
+<max_velocity>0.20</max_velocity>
+<min_acceleration>-0.30</min_acceleration>
+<max_acceleration>0.40</max_acceleration>
+<min_angular_velocity>-0.30</min_angular_velocity>
+<max_angular_velocity>0.40</max_angular_velocity>
+<min_angular_acceleration>-0.60</min_angular_acceleration>
+<max_angular_acceleration>0.80</max_angular_acceleration>
+```
+
+| Quantity | Common min / max | Linear override | Angular override |
+| --- | --- | --- | --- |
+| Velocity | `min_velocity`, `max_velocity` | `min_linear_velocity`, `max_linear_velocity` | `min_angular_velocity`, `max_angular_velocity` |
+| Acceleration | `min_acceleration`, `max_acceleration` | `min_linear_acceleration`, `max_linear_acceleration` | `min_angular_acceleration`, `max_angular_acceleration` |
+
+Each override replaces only the corresponding side of a common bound. A missing bound stays unrestricted within the Hybrid command envelope. For symmetric limits, specify both signs. MecanumDrive limits X and Y independently in m/s and m/s². Angular bounds apply to yaw in rad/s and rad/s². The effective values appear under `profile.limits` in `compatibility.json`. Jerk is ignored.
+
+In this example the robot takes 0.50 s to reach +0.20 m/s from rest. A zero command from that speed takes about 0.67 s to brake at −0.30 m/s². From reverse, the positive acceleration bound governs braking. Continue streaming zero commands through the ramp. A single zero command is subject to the same command timeout as any other target.
+
+Hybrid rejects duplicate, nonfinite and malformed settings. Velocity bounds must include zero and configured acceleration bounds must allow braking in both directions. Existing input guards remain in effect before limiting. Commands above 1 m/s combined linear speed or π rad/s yaw are rejected. Command expiry, invalid input, pause, reset and workspace protection cancel the ramp immediately. Allow room for ordinary braking and use session pause for an immediate stop.
 
 ## VelocityControl
 

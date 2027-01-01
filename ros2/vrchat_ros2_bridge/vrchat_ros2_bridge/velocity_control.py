@@ -1,4 +1,5 @@
 """Kinematic odometry for planar avatars."""
+import json
 import math
 import time
 
@@ -18,8 +19,9 @@ class Controller(Node):
         self.front = self.declare_parameter('front_only', False).value
         drive = self.declare_parameter('drive', 'omni').value
         extent = self.declare_parameter("workspace_extent", EXTENT).value
+        limits = json.loads(self.declare_parameter("drive_limits", "{}").value)
         self.control = VelocityControl(time.monotonic(), extent, timeout=.2 if self.front else .5,
-                                       drive=drive)
+                                       drive=drive, limits=limits)
         self.limit_reported = False
         self.pub = self.create_publisher(Odometry, 'odom', 1)
         self.tf = TransformBroadcaster(self)

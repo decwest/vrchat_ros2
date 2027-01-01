@@ -59,8 +59,7 @@ class Session:
 
     def pause(self, now, fault=""):
         self.control.advance(now)
-        self.control.velocity = STOP
-        self.control.expires = now
+        self.control.halt(now)
         self.state = State.PAUSED
         self.fault = fault
 

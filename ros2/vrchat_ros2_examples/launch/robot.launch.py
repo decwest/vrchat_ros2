@@ -1,4 +1,5 @@
 """Launch the systems selected in the same prepared URDF used by Unity."""
+import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -36,6 +37,8 @@ def setup(context):
     bridge = "vrchat_ros2_bridge"
     managed = arg("managed") == "true"
     motion = [("cmd_vel", p.command), ("odom", p.odom)]
+    controller = {"drive": p.drive, "workspace_extent": p.workspace_extent,
+                  "drive_limits": ParameterValue(json.dumps(p.limits), value_type=str)}
     link = {"split_position": p.split_position,
             "workspace_extent": p.workspace_extent, "osc_host": arg("osc_host"), "osc_port": int(arg("osc_port")),
             "listen_host": arg("listen_host"), "compensate_yaw": True,
@@ -53,14 +56,14 @@ def setup(context):
             remaps.append(("vrchat/camera/depth/image_raw", p.camera + "/depth/image_raw"))
         nodes.append(Node(package=bridge, executable="simulation", name="vrchat_simulation",
                           output="screen", **required,
-                          parameters=[link, {"drive": p.drive, "require_pose": p.pose,
+                          parameters=[link, controller, {"require_pose": p.pose,
                                              "entity_name": ParameterValue(robot.get("name") or "robot", value_type=str),
                                              "service_namespace": ParameterValue(arg("service_namespace"), value_type=str),
                                              "require_camera": bool(p.camera)}], remappings=remaps))
     else:
         nodes.extend([
             Node(package=bridge, executable="velocity_control",
-                 parameters=[{"drive": p.drive, "workspace_extent": p.workspace_extent}], remappings=motion),
+                 parameters=[controller], remappings=motion),
             Node(package=bridge, executable="osc_bridge", parameters=[link],
                  remappings=[("diff_drive_controller/odom", p.odom), ("scan", p.scan)]),
         ])

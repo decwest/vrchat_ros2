@@ -139,6 +139,17 @@ The test reads Jetty's bundled `mecanum_drive.sdf` locally and removes visuals t
 
 The client sends identical body velocities to the two ROS endpoints. The Gazebo bridge uses Twist on a separate ROS topic while Hybrid uses TwistStamped on `/cart/drive`. Jetty wheel odometry and Hybrid integrated odometry are checked against the expected planar motion for left, right and combined X/Y/yaw commands. Each leg lasts approximately two seconds. The limits are 30 mm and 0.05 rad per leg to allow for scheduling and the different clocks. This test uses loopback, without a VRChat client or measured avatar pose.
 
+## Signed drive limits
+
+Run these in separate disposable Jetty containers after rebuilding both images.
+
+```powershell
+docker run --rm --network none vrchat-ros2:jetty bash tests/jetty/mecanum.sh --limits DiffDrive
+docker run --rm --network none vrchat-ros2:jetty bash tests/jetty/mecanum.sh --limits MecanumDrive
+```
+
+The harness uses the installed diff_drive and mecanum_drive worlds. It sets odometry to 50 Hz and shares the [asymmetric limits](../../docs/guide/motion.md#velocity-and-acceleration-limits) with Hybrid. For each enabled axis, it requests positive motion beyond the configured speed cap, reverses, then holds zero. Compare the two plateaus, slopes inside each ramp and final stop in each backend's odometry clock. Filtering and scheduling can affect transient samples. This measures controller behavior, without an avatar or wheel-ground pose measurement.
+
 ## Shared ROS 2 interface
 
 The comparison client uses the same topic names and frame checks in both runs. Jetty uses simulation time. Hybrid uses the host clock and adds a readiness check. No shared world asset is required.
