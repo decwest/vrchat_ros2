@@ -112,6 +112,24 @@ class ConversionTest(unittest.TestCase):
             self.assertEqual(models[0], models[1])
         self.assertEqual(source, SOURCE.read_bytes())
 
+    @unittest.skipUnless(importlib.util.find_spec("xacro"), "needs xacro")
+    def test_jetty_comparison(self):
+        from prepare_robot import read_robot
+        from vrchat_ros2_plugins.profile import read_profile
+        args = {"comparison": "true", "camera_xyz": "0.06 0 0.04",
+                "controllers_file": "/tmp/controllers.yaml"}
+        models = [read_robot(SOURCE, True, dict(args, backend=b), .08)
+                  for b in ("gazebo", "vrchat")]
+        gz, vr = models
+        self.assertEqual(gz.findtext("gazebo/plugin/parameters"), "/tmp/controllers.yaml")
+        self.assertIsNone(vr.find("gazebo/plugin"))
+        for path in ("gazebo/sensor", "joint", "ros2_control/joint"):
+            self.assertEqual([ET.tostring(e) for e in gz.findall(path)],
+                             [ET.tostring(e) for e in vr.findall(path)])
+        configure(vr, "Diffbot", "differential", lidar="laser", rgbd="front")
+        p = read_profile(vr)
+        self.assertEqual((p.laser, p.scan, p.camera), ("laser_link", "/scan", "/camera"))
+
     def test_check_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "demo/urdf/test.urdf"

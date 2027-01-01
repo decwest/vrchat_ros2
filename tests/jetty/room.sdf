@@ -1,0 +1,33 @@
+<sdf version="1.10">
+  <world name="bench">
+    <physics name="step" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <light type="directional" name="sun"><direction>0.5 0 -1</direction></light>
+    <model name="floor">
+      <static>true</static>
+      <link name="ground">
+        <pose>0 0 -0.05 0 0 0</pose>
+        <collision name="c"><geometry><box><size>12 12 0.1</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12 12 0.1</size></box></geometry></visual>
+      </link>
+    </model>
+    <model name="wall">
+      <static>true</static>
+      <link name="target">
+        <pose>2.55 0 1 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.1 8 2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.1 8 2</size></box></geometry>
+          <material><ambient>0.2 0.6 0.8 1</ambient><diffuse>0.2 0.6 0.8 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>
