@@ -94,6 +94,24 @@ The Jetty checker uses the known 2.5 m wall, the laser offset and measured yaw t
 
 PR2 yielded 401 matching center depth/cloud pairs. Burger published no camera stream. Separate isolated Hybrid sessions exercised both prepared profiles with a simulated OSC peer and synthetic observations, including world pose on Burger. These runs check the ROS path only.
 
+### Live PC PR2 Sensors
+
+The local PR2 Sensors avatar and Jetty fixture used the same fixed sensor mounts, 160 × 120 camera and 19 laser rays. This older avatar uses a 0.02 m laser minimum and center-row depth scan. The Jetty profile specifies 0.08 m and a height band. This comparison covers the base laser and RGB-D topics, not near-limit behavior or the derived depth scan.
+
+| Relative to the start of each run | Jetty | PC VRChat |
+| --- | ---: | ---: |
+| Forward X (mm) | 400.00 | 399.96 |
+| Left strafe Y (mm) | 300.00 | 300.68 |
+| Left yaw (°) | 29.970 | 30.063 |
+| Final planar residual (mm) | 0.60 | 0.69 |
+| Final yaw residual (°) | 0.000 | 0.059 |
+
+The same client sampled seven stops including the start. The maximum difference between relative world poses was 1.28 mm in the plane and 0.094° in yaw. Odometry and its TF agreed at every stop. These single-run differences do not establish absolute accuracy. The Jetty fixture uses body velocity control and the two rooms have different wall distances.
+
+The live run received 485 scans and 596 synchronized depth/cloud pairs. At every paired center pixel, optical Z agreed with depth. At rest after the drive, all 87 paired messages on `/world/pose` and `/vrchat/pose` were identical. The center depth decreased from 2.690 to 2.288 m during the forward leg.
+
+For the two straight stops, transform the central laser hit and center optical point into `base_footprint` using the URDF mounts, including the 0.10 rad downward camera pitch. Their forward coordinates differed by 0.63 and 0.96 mm in VRChat. This checks consistency on the observed wall only. The laser hits were already 0.74–0.75 s old at sampling, beyond the 0.25 s validity window. The two sensors see different heights and cannot be assumed to hit the same surface.
+
 ## Shared ROS 2 interface
 
 The comparison client uses the same topic names and frame checks in both runs. Jetty uses simulation time. Hybrid uses the host clock and adds a readiness check. No shared world asset is required.
