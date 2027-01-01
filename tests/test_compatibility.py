@@ -118,11 +118,15 @@ class ConversionTest(unittest.TestCase):
         from vrchat_ros2_plugins.profile import read_profile
         args = {"comparison": "true", "camera_xyz": "0.06 0 0.04",
                 "controllers_file": "/tmp/controllers.yaml"}
-        models = [read_robot(SOURCE, True, dict(args, backend=b), .08)
+        models = [read_robot(SOURCE, True, dict(args, backend=b))
                   for b in ("gazebo", "vrchat")]
         gz, vr = models
         self.assertEqual(gz.findtext("gazebo/plugin/parameters"), "/tmp/controllers.yaml")
         self.assertIsNone(vr.find("gazebo/plugin"))
+        mount = gz.find("joint[@name='vrchat_base_mount']")
+        self.assertEqual(mount.find("parent").get("link"), "base_footprint")
+        self.assertEqual(mount.find("child").get("link"), "base_link")
+        self.assertEqual(mount.find("origin").get("xyz"), "0 0 0.08")
         for path in ("gazebo/sensor", "joint", "ros2_control/joint"):
             self.assertEqual([ET.tostring(e) for e in gz.findall(path)],
                              [ET.tostring(e) for e in vr.findall(path)])

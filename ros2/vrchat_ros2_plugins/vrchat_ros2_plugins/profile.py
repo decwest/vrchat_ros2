@@ -73,7 +73,7 @@ def read_profile(robot):
     if laser:
         active.append(scan)
     if pose:
-        active.append("vrchat/pose")
+        active.extend(("vrchat/pose", "world/pose"))
     if camera:
         active.extend(camera + "/" + suffix for suffix in CAMERA_TOPICS)
     if len({s.lstrip("/") for s in active}) != len(active):

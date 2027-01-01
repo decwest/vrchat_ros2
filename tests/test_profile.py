@@ -160,6 +160,15 @@ class Profiles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 configure(robot, "Demo", lidar="left")
 
+    def test_pose_topics_reserved(self):
+        robot = castella()
+        ET.SubElement(robot.find("gazebo"), "plugin", name="gz::sim::systems::PosePublisher")
+        configure(robot, "Pose")
+        for topic in ("world/pose", "/world/pose", "/vrchat/pose"):
+            robot.find("vrchat").set("command", topic)
+            with self.assertRaisesRegex(ValueError, "Duplicate robot topics"):
+                read_profile(robot)
+
     def test_optional(self):
         robot = castella()
         configure(robot, "NoSensors")
